@@ -1,23 +1,21 @@
-@font-face { font-family: Numeros; src: url(numeros.woff2) format('woff2'); font-weight: 800; font-display: swap }
+@font-face { font-family: Oxanium; src: url(oxanium.woff2) format('woff2'); font-weight: 200 800; font-display: swap }
 :root {
-  color-scheme: light dark;
-  --suelo: #E3E8EB; --hoja: #FFFFFF; --tinta: #14212E; --tinta2: #4C5B69; --linea: #C3CCD3;
-  --azul: #0A4DA3; --sobre-azul: #FFFFFF; --verde: #177A41; --rojo: #B81F2A;
-  --d-rojo: #C8242F; --d-azul: #0A4DA3; --d-amarillo: #F2B705; --d-verde: #1E8A4C; --d-blanco: #FAFBFC;
-  --acero: #8C99A5; --num: Numeros, 'Arial Narrow', Impact, sans-serif;
+  color-scheme: dark;
+  --suelo: #080C1A; --hoja: #111830; --alto: #1C2647; --tinta: #EDF2FF; --tinta2: #9DAAD0; --linea: #2B3763;
+  --azul: #52E0FF; --sobre-azul: #04121F; --verde: #3DF0A0; --rojo: #FF7A93; --ambar: #FFC53D; --violeta: #A992FF;
+  --d-rojo: #FF4D78; --d-azul: #4C93FF; --d-amarillo: #FFD23D; --d-verde: #2BE38C; --d-blanco: #E6EEFF;
+  --acero: #6B7AA8; --num: Oxanium, system-ui, sans-serif;
+  /* Esquinas en diagonal, como los trazos de la tipografía */
+  --corte: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
 }
-@media (prefers-color-scheme: dark) { :root {
-  --suelo: #18222C; --hoja: #22303D; --tinta: #EFF4F8; --tinta2: #A9B7C3; --linea: #3A4A58;
-  --azul: #7DB2F2; --sobre-azul: #0E1C2B; --verde: #5FCB8B; --rojo: #FF8A8F;
-  --d-azul: #2F74CF; --acero: #75838F;
-} }
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
 html { -webkit-text-size-adjust: 100%; background: var(--suelo) }
-body { font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--tinta); background: var(--suelo); -webkit-tap-highlight-color: transparent }
+body { font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--tinta); background: radial-gradient(120vw 420px at 50% -60px, #1B2A5E 0, transparent 75%) no-repeat var(--suelo); min-height: 100vh; -webkit-tap-highlight-color: transparent }
 main { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) 16px 250px }
-h1, .cifra { font-family: var(--num); font-weight: 800; line-height: .9; letter-spacing: -.005em; font-variant-numeric: tabular-nums }
-h1 { font-size: clamp(56px, 18vw, 88px); text-wrap: balance }
+h1, h2, h3, .btn, .cifra, #tabs button { font-family: var(--num) }
+h1, .cifra { font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+h1 { font-size: clamp(38px, 12vw, 58px); text-wrap: balance }
 h2 { font-size: 19px; line-height: 1.25; margin: 32px 0 10px }
 h3 { font-size: 17px; line-height: 1.3 }
 p + p { margin-top: 8px }
@@ -28,8 +26,9 @@ p + p { margin-top: 8px }
 button, input, select { font: inherit; color: inherit }
 button { cursor: pointer; border: 0; background: none; touch-action: manipulation }
 :focus-visible { outline: 3px solid var(--azul); outline-offset: 2px }
-.btn { min-height: 48px; padding: 10px 18px; border-radius: 10px; font-weight: 650; background: var(--hoja); border: 1.5px solid var(--linea) }
-.btn.pri { background: var(--azul); border-color: var(--azul); color: var(--sobre-azul) }
+.btn { min-height: 48px; padding: 10px 18px; border-radius: 10px; font-weight: 650; background: var(--hoja); border: 1px solid var(--linea) }
+.btn.pri { background: var(--azul); border-color: var(--azul); color: var(--sobre-azul); clip-path: var(--corte) }
+.btn.pri:focus-visible { outline-color: var(--sobre-azul); outline-offset: -6px }
 .btn.ancho { width: 100%; margin-top: 12px } .btn.grande { min-height: 58px; font-size: 18px }
 .btn:active { transform: translateY(1px) }
 .link { min-height: 44px; padding: 8px 0; font-weight: 600; color: var(--azul); text-align: left }
@@ -42,11 +41,11 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 24px }
 .dias button { min-height: 48px; border-radius: 10px; font-weight: 650; color: var(--tinta2) }
 .dias button.descanso { font-weight: 400 }
-.dias button[aria-pressed=true] { background: var(--tinta); color: var(--suelo) }
+.dias button[aria-pressed=true] { background: var(--azul); color: var(--sobre-azul) }
 .dias .hoy { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px }
 .barra { display: block; width: 100%; height: auto; margin: 18px 0 4px }
 .barra .acero { fill: var(--acero) } .barra .hueco { fill: none; stroke: var(--acero); stroke-width: 1.5; stroke-dasharray: 3 3 }
-.barra .disco { stroke: var(--tinta); stroke-opacity: .35 }
+.barra { overflow: visible } .barra .disco { filter: drop-shadow(0 0 5px currentColor) }
 .barra .nuevo { animation: cargar .5s cubic-bezier(.2, .9, .3, 1) }
 @keyframes cargar { from { transform: translateX(var(--desde)); opacity: 0 } }
 
@@ -55,44 +54,43 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .lista > li { border-top: 1px solid var(--linea) } .lista > li:last-child { border-bottom: 1px solid var(--linea) }
 .item { width: 100%; padding: 13px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left }
 .item b { display: block; font-weight: 600 }
-.item .dato { flex: none; text-align: right }
+.item .dato { min-width: 0; max-width: 46%; text-align: right; overflow-wrap: anywhere }
 .sube { color: var(--verde); font-weight: 650 }
 li.abierto { background: var(--hoja); margin: 0 -16px; padding: 4px 16px 18px }
 .series { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
 .series button { min-height: 44px; padding: 6px 12px; border-radius: 22px; border: 1.5px solid var(--linea); font-size: 15px; font-variant-numeric: tabular-nums }
-.series .ok { background: var(--verde); border-color: var(--verde); color: var(--hoja) }
+.series .ok { background: var(--verde); border-color: var(--verde); color: #04121F }
 .series [aria-current=true] { border-color: var(--azul); box-shadow: inset 0 0 0 1.5px var(--azul) }
 .ajustes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
 .ajustes.uno { grid-template-columns: 1fr }
 .ajuste label { display: block; font-size: 14px; color: var(--tinta2) }
-.ajuste input { width: 100%; height: 76px; padding: 0; border: 0; border-radius: 8px; background: none; font: 800 72px/1 var(--num); font-variant-numeric: tabular-nums }
+.ajuste input { width: 100%; height: 68px; padding: 0; border: 0; border-radius: 8px; background: none; letter-spacing: -.03em; font: 600 54px/1 var(--num); font-variant-numeric: tabular-nums }
 .ajuste input::placeholder { color: var(--linea); opacity: 1 }
 .mm { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
-.mm button { min-height: 52px; border-radius: 10px; background: var(--suelo); font-size: 24px; font-weight: 600 }
+.mm button { min-height: 52px; border-radius: 10px; background: var(--alto); font-size: 24px; font-weight: 600 }
+.mm button:active { background: var(--azul); color: var(--sobre-azul) }
 
 /* Temporizador y pestañas */
 #abajo { position: fixed; inset: auto 0 0; z-index: 5; background: var(--hoja); border-top: 1px solid var(--linea) }
 #tabs { max-width: 560px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding-bottom: env(safe-area-inset-bottom) }
 #tabs button { min-height: 58px; padding: 5px 0 3px; font-size: 12.5px; font-weight: 600; color: var(--tinta2); border-top: 3px solid transparent }
 #tabs [aria-current=page] { color: var(--tinta); border-top-color: var(--azul) }
-#crono { position: relative; overflow: hidden; background: #D49D00; color: #14212E }
-#crono .avance { position: absolute; inset: 0; background: #F7C52B; transform-origin: left }
-#crono.fin, #crono.fin .avance { background: #5FCB8B }
+#crono { position: relative; overflow: hidden; background: var(--hoja); color: var(--ambar) }
+#crono .avance { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(255 197 61 / .12), rgb(255 197 61 / .38)); border-right: 3px solid var(--ambar); transform-origin: left }
 #crono .dentro { position: relative; max-width: 560px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px }
-#crono .cifra { font-size: 68px } #crono p { font-size: 14px; font-weight: 600; line-height: 1.25 }
-#crono button { min-width: 52px; min-height: 48px; padding: 0 12px; border-radius: 10px; font-weight: 700; background: #14212E; color: #fff }
-#crono :focus-visible { outline-color: #14212E }
+#crono .cifra { font-size: 50px } #crono p { font-size: 14px; font-weight: 600; line-height: 1.25 }
+#crono button { min-width: 52px; min-height: 48px; padding: 0 12px; border-radius: 10px; font-weight: 700; background: var(--alto); color: var(--tinta) }
 
 /* Progreso y comida */
 .cifras { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 14px 0 }
-.cifras .cifra { font-size: 48px } .cifras span { font-size: 14px; color: var(--tinta2) }
+.cifras .cifra { font-size: 32px } .cifras span { font-size: 14px; color: var(--tinta2) }
 .grafico { position: relative; margin: 8px 0; background: var(--hoja); border-radius: 10px; padding: 8px }
 .grafico svg { display: block; width: 100%; height: auto; touch-action: pan-y }
 .grafico text { font-size: 12px; fill: var(--tinta2); font-variant-numeric: tabular-nums }
 .grafico .guia { stroke: var(--linea) } .grafico .linea { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round }
 .grafico .punto { fill: var(--azul); stroke: var(--hoja); stroke-width: 2 } .grafico .suelto { fill: var(--acero) }
 .grafico .cruz { stroke: var(--tinta2); stroke-dasharray: 2 3 }
-.globo { position: absolute; top: 6px; padding: 4px 10px; border-radius: 8px; background: var(--tinta); color: var(--suelo); font-size: 14px; pointer-events: none; transform: translateX(-50%); white-space: nowrap }
+.globo { position: absolute; top: 6px; padding: 4px 10px; border-radius: 8px; background: var(--tinta); color: var(--suelo); font-size: 14px; font-weight: 600; pointer-events: none; transform: translateX(-50%); white-space: nowrap }
 .clave { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--tinta2) }
 .clave i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; background: var(--azul) }
 .clave i.p { width: 7px; height: 7px; border-radius: 50%; background: var(--acero) }
@@ -108,15 +106,15 @@ progress::-webkit-progress-bar { background: var(--linea) } progress::-webkit-pr
 
 dialog { width: min(480px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; margin: auto; padding: 22px; border: 0; border-radius: 16px; background: var(--suelo); color: var(--tinta) }
 dialog::backdrop { background: rgb(10 18 26 / .6) }
-#aviso { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); z-index: 9; width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 10px; background: var(--tinta); color: var(--suelo); font-weight: 600 }
+#aviso { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); z-index: 9; width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 10px; background: var(--alto); color: var(--tinta); border: 1px solid var(--azul); font-weight: 600 }
 #aviso:empty { display: none }
-@media (max-width: 350px) { .ajuste input { font-size: 58px } #crono .cifra { font-size: 54px } }
+@media (max-width: 350px) { .ajuste input { font-size: 42px } #crono .cifra { font-size: 38px } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
 .dias i { display: inline-block; margin-left: 3px; font-style: normal; color: var(--verde) } .dias [aria-pressed=true] i { color: inherit }
 
 /* Racha y premios */
 .racha { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 10px 0; border-top: 1px solid var(--linea); text-align: left }
-.racha .cifra { font-size: 60px } .racha b { display: block; line-height: 1.25 } .racha .link { margin-left: auto; flex: none }
+.racha .cifra { font-size: 44px; color: var(--ambar) } .racha b { display: block; line-height: 1.25 } .racha .link { margin-left: auto; flex: none }
 .medallas { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 12px; text-align: center }
 .medallas button, .medallas div { width: 100%; padding: 0 } .medallas svg { display: block; width: 84%; margin: 0 auto 8px }
 .medallas b { display: block; font-size: 14px; line-height: 1.25; font-weight: 600 }
@@ -137,7 +135,7 @@ a.link { display: block; text-align: center; margin-top: 6px; text-decoration: n
 button, .tira, .series { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
 .ico { width: 24px; height: 24px; display: block; margin: 0 auto 2px }
 .cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px }
-.yo { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--tinta); color: var(--suelo); font-weight: 700; font-size: 19px }
+.yo { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--hoja); border: 1.5px solid var(--azul); color: var(--azul); font-weight: 700; font-size: 19px }
 .yo .ico { margin: 0 auto }
 .dias { margin-bottom: 8px }
 .hola { padding-top: 8vh } .hola .barra { margin: 28px 0 }
@@ -145,18 +143,18 @@ button, .tira, .series { user-select: none; -webkit-user-select: none; -webkit-t
 #crono.accion { background: var(--hoja); color: var(--tinta) }
 #crono.accion .dentro { padding: 10px 16px } #crono.accion .btn { flex: 1; min-width: 0; background: var(--hoja); color: var(--tinta); border: 1.5px solid var(--linea) }
 #crono.accion .btn.pri { background: var(--azul); border-color: var(--azul); color: var(--sobre-azul) }
-#crono.accion.fin { background: #5FCB8B } #crono.accion.fin #cl { color: #14212E; text-align: center; padding-top: 10px }
-#crono.accion.fin .btn.pri { background: #14212E; border-color: #14212E; color: #fff }
+#crono.accion.fin { background: var(--verde) } #crono.accion.fin #cl { color: #04121F; text-align: center; padding-top: 10px }
+#crono.accion.fin .btn.pri { background: #04121F; border-color: #04121F; color: #fff }
 .tira { display: flex; gap: 8px; overflow-x: auto; margin: 14px -16px 0; padding: 4px 16px 10px; position: relative; scrollbar-width: none }
 .tira::-webkit-scrollbar { display: none }
 .tira button { position: relative; flex: none; width: 76px; height: 58px; padding: 0; border-radius: 10px; overflow: hidden; background: var(--linea); opacity: .7 }
 .tira img { width: 100%; height: 100%; object-fit: cover; display: block }
-.tira span { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: #14212E; color: #fff; font-size: 12px; font-weight: 700 }
-.tira .ok span { background: #177A41 }
+.tira span { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; background: #04121F; color: #fff; font-size: 12px; font-weight: 700 }
+.tira .ok span { background: var(--verde); color: #04121F }
 .tira [aria-current=true] { opacity: 1; box-shadow: 0 0 0 3px var(--azul) }
 .abierto { background: var(--hoja); margin: 6px -16px 0; padding: 16px; touch-action: pan-y }
 .abierto h2 { margin: 0; font-size: 23px } .abierto > p { margin-top: 6px }
-.ver { flex: none; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-radius: 22px; background: var(--suelo); color: var(--azul); font-weight: 650; font-size: 15px }
+.ver { flex: none; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-radius: 22px; background: var(--alto); color: var(--azul); font-weight: 650; font-size: 15px }
 .ver .ico { width: 16px; height: 16px; margin: 0 }
 .mm button { min-height: 60px } .abierto .descanso { margin-top: 12px }
 @media (max-width: 599px) {
@@ -164,4 +162,18 @@ button, .tira, .series { user-select: none; -webkit-user-select: none; -webkit-t
   dialog[open] { animation: subir .22s ease-out }
   @keyframes subir { from { transform: translateY(40px); opacity: 0 } }
 }
-.item .dato { min-width: 0; max-width: 46%; white-space: normal; text-align: right; overflow-wrap: anywhere }
+
+/* Sueño */
+#reloj { font-size: 26px }
+.sueno { margin-top: 14px; border-bottom: 1px solid var(--linea) } .sueno .ico { flex: none; width: 30px; height: 30px; margin: 0; color: var(--violeta) }
+.racha + .sueno { margin-top: 0 }
+.grafico .noche { fill: var(--violeta) } .grafico .franja { fill: var(--verde); opacity: .13 }
+.clave i.f { height: 12px; background: var(--verde); opacity: .35 }
+.total { margin: 18px 0 4px; font-size: 40px; color: var(--violeta); text-align: center }
+fieldset { border: 0; padding: 0; margin-top: 12px } legend { padding: 0; font-size: 14px; color: var(--tinta2) }
+.opciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px } .opciones label { position: relative }
+.opciones input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
+.opciones span { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--linea); border-radius: 10px; background: var(--hoja); font-weight: 600 }
+.opciones :checked + span { background: var(--violeta); border-color: var(--violeta); color: #0B0820 } .opciones :focus-visible + span { outline: 3px solid var(--azul); outline-offset: 2px }
+input[type=date], input[type=time] { min-width: 0; appearance: none; -webkit-appearance: none }
+dialog { border: 1px solid var(--linea); border-top: 2px solid var(--azul) }

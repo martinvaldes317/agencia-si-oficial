@@ -1,4 +1,4 @@
-import * as L from './logic.js?v=5'
+import * as L from './logic.js?v=6'
 
 const $ = s => document.querySelector(s)
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -39,7 +39,7 @@ function persistir() {
 }
 const inicial = () => ({
   v: 1, routine: L.rutinaInicial(), sessions: [], active: null, timer: null,
-  body: [{ d: L.ymd(), kg: 55, ejemplo: true }], meals: {}, mealsT: {}, borrados: {}, cfgT: 0, extra: false, barKg: 20, sound: true,
+  body: [{ d: L.ymd(), kg: 55, ejemplo: true }], sueno: [], meals: {}, mealsT: {}, borrados: {}, cfgT: 0, extra: false, barKg: 20, sound: true,
   created: Date.now(), backup: null,
 })
 
@@ -104,6 +104,7 @@ const icono = d => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="cur
 const ICONO = {
   hoy: icono('<path d="M2 12h20M6 6v12M9 8v8M18 6v12M15 8v8"/>'), progreso: icono('<path d="M3 20h18M4 15l5-5 4 3 7-8"/>'),
   comida: icono('<path d="M6 3v7a2 2 0 0 0 4 0V3M8 12v9M17 21v-7M17 14c-2 0-3-2-3-5s1-6 3-6z"/>'), rutina: icono('<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>'),
+  luna: icono('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>'),
   ajustes: icono('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'), play: icono('<path d="M7 4l12 8-12 8z" fill="currentColor"/>'),
 }
 
@@ -126,7 +127,7 @@ function barraSvg(porLado, titulo) {
   for (const p of porLado) {
     x -= p.w + 2
     const c = `y="${cy - p.h / 2}" width="${p.w}" height="${p.h}" rx="3" class="${p.vacio ? 'hueco' : 'disco'}${p.nuevo ? ' nuevo' : ''}"`
-    const f = p.vacio ? '' : `fill:var(--d-${p.c});`
+    const f = p.vacio ? '' : `fill:var(--d-${p.c});color:var(--d-${p.c});`
     izq += `<rect x="${x}" ${c} style="${f}--desde:-60px"/>`
     der += `<rect x="${W - x - p.w}" ${c} style="${f}--desde:60px"/>`
   }
@@ -171,20 +172,36 @@ function grafico(id, pts, { u, sueltos = [] }) {
     ${pts.map(p => `<circle class="punto" cx="${x(p)}" cy="${y(p.v)}" r="5"/>`).join('')}</svg><div class="globo" hidden></div></div>`
 }
 
+// Últimas 14 noches; la franja marca las 7 a 9 horas recomendadas
+function graficoSueno() {
+  const W = 340, H = 170, izq = 38, arr = 30, aba = 24, n = 14, paso = (W - izq - 10) / n
+  const dias = [...Array(n)].map((_, i) => { const x = L.fecha(L.ymd()); x.setDate(x.getDate() - n + 1 + i); return L.ymd(x) })
+  const por = new Map(S.sueno.map(s => [s.d, s])), tope = Math.max(10, ...dias.map(d => (por.get(d)?.min || 0) / 60))
+  const y = h => arr + (tope - h) / tope * (H - arr - aba), x = i => izq + paso * (i + .5)
+  const datos = dias.flatMap((d, i) => por.has(d) ? [[Math.round(x(i) * 10) / 10, `${corta(d)}: ${L.horas(por.get(d).min)}`]] : [])
+  if (!datos.length) return '<p class="tenue chico">Sin noches anotadas en las últimas 2 semanas.</p>'
+  return `<div class="grafico" data-pts='${esc(JSON.stringify(datos))}'><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Horas de sueño de las últimas 14 noches">
+    <rect class="franja" x="${izq}" y="${y(9)}" width="${W - izq - 10}" height="${y(7) - y(9)}"/>
+    ${[0, 7, 9].map(h => `<line class="guia" x1="${izq}" x2="${W - 10}" y1="${y(h)}" y2="${y(h)}"/><text x="${izq - 6}" y="${y(h) + 4}" text-anchor="end">${h} h</text>`).join('')}
+    <line class="cruz" y1="${arr}" y2="${H - aba}" x1="-9" x2="-9"/>
+    ${dias.map((d, i) => por.has(d) ? `<path class="noche" d="M${x(i) - 7} ${y(0)}V${y(por.get(d).min / 60) + 4}l4 -4h6l4 4V${y(0)}z"/>` : '').join('')}
+    <text x="${izq}" y="${H - 6}">${corta(dias[0])}</text><text x="${W - 10}" y="${H - 6}" text-anchor="end">Hoy</text></svg><div class="globo" hidden></div></div>
+    <p class="clave"><span><i class="f"></i>7 a 9 horas, lo recomendado</span></p>`
+}
+
 // ── Racha, premios e imagen para compartir ──
 const planDias = () => S.routine.filter(d => d.exs.length).length || 1
 const miRacha = () => L.racha(S.sessions, L.ymd(), planDias())
 const misPremios = () => L.premios(S.sessions, L.ymd(), planDias())
 const plural = (n, uno, dos) => `${n} ${n === 1 ? uno : dos}`
-const HEX = { rojo: '#C8242F', azul: '#0A4DA3', amarillo: '#F2B705', verde: '#1E8A4C', blanco: '#FAFBFC' }
-const claro = c => c === 'amarillo' || c === 'blanco'
-// Un disco visto de frente: es la medalla de cada premio
+const HEX = { rojo: '#FF4D78', azul: '#4C93FF', amarillo: '#FFD23D', verde: '#2BE38C', blanco: '#E6EEFF' }
+// Un disco de luz visto de frente: es la medalla de cada premio
 function discoSvg(p) {
-  const t = p.listo ? (claro(p.color) ? '#14212E' : '#fff') : 'currentColor'
+  const t = p.listo ? HEX[p.color] : 'currentColor'
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${p.listo
-    ? `<circle cx="50" cy="50" r="48" fill="${HEX[p.color]}" stroke="#14212E" stroke-opacity=".35"/><circle cx="50" cy="50" r="38" fill="none" stroke="${t}" stroke-opacity=".45" stroke-width="2"/>`
+    ? `<circle cx="50" cy="50" r="46" fill="${t}" fill-opacity=".14" stroke="${t}" stroke-width="5"/><circle cx="50" cy="50" r="37" fill="none" stroke="${t}" stroke-opacity=".5" stroke-dasharray="17.4 5.85"/>`
     : '<circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/>'}
-    <text x="50" y="${p.cifra.length > 3 ? 60 : 63}" text-anchor="middle" fill="${t}" style="font:800 ${p.cifra.length > 3 ? 30 : 40}px var(--num)">${p.cifra}</text></svg>`
+    <text x="50" y="${p.cifra.length > 3 ? 58 : 61}" text-anchor="middle" fill="${t}" style="font:700 ${p.cifra.length > 3 ? 21 : 32}px var(--num)">${p.cifra}</text></svg>`
 }
 function lineaRacha() {
   if (!S.sessions.length) return ''
@@ -196,7 +213,7 @@ function vPremios() {
   const r = miRacha(), ps = misPremios(), ok = ps.filter(p => p.listo), no = ps.filter(p => !p.listo)
   const medalla = p => `<li>${p.listo ? `<button data-a="compartir" data-v="${p.id}" aria-label="Compartir ${p.name}">${discoSvg(p)}<b>${p.name}</b></button>` : `<div class="tenue">${discoSvg(p)}<b>${p.name}</b><span class="chico">${L.num(p.valor, 0)} de ${L.num(p.meta)}${p.tipo === 'kilos' ? ' kg' : ''}</span></div>`}</li>`
   return `<button class="link" data-a="tab" data-v="hoy">Volver a hoy</button><h1>Racha</h1>
-    <div class="cifras"><div><div class="cifra" style="font-size:112px">${r.dias}</div><span>${r.dias === 1 ? 'entrenamiento seguido' : 'entrenamientos seguidos'}</span></div>${r.mejor > r.dias ? `<div style="align-self:end"><div class="cifra">${r.mejor}</div><span>tu mejor racha</span></div>` : ''}</div>
+    <div class="cifras"><div><div class="cifra" style="font-size:92px">${r.dias}</div><span>${r.dias === 1 ? 'entrenamiento seguido' : 'entrenamientos seguidos'}</span></div>${r.mejor > r.dias ? `<div style="align-self:end"><div class="cifra">${r.mejor}</div><span>tu mejor racha</span></div>` : ''}</div>
     <p>${avisoRacha(r)}</p><p class="tenue chico">Los días de descanso no la cortan y puedes faltar una vez por semana.</p>
     ${r.dias ? '<button class="btn pri ancho" data-a="compartir" data-v="racha">Compartir racha</button>' : ''}
     <h2>Premios</h2>${ok.length ? `<p class="tenue chico">Toca uno para compartirlo.</p><ul class="medallas">${ok.map(medalla).join('')}</ul>` : '<p class="tenue">Termina tu primer entrenamiento para ganar el primero.</p>'}
@@ -204,27 +221,31 @@ function vPremios() {
 }
 // Imagen vertical 1080 × 1920 (historia). Deja libres los bordes que tapa Instagram. Nunca incluye el peso corporal.
 async function imagen(que) {
-  await document.fonts.load('800 100px Numeros').catch(() => {})
+  await document.fonts.load('700 100px Oxanium').catch(() => {})
   const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 }), x = c.getContext('2d')
   const r = miRacha(), p = misPremios().find(q => q.id === que), s = que.startsWith('sesion:') && S.sessions.find(q => `sesion:${q.id}` === que)
   const color = p ? p.color : s ? COLOR_DIA[s.dow] : 'rojo'
   const cifra = p ? p.cifra : s ? String(Math.max(1, Math.round((s.end - s.start) / 6e4))) : String(r.dias)
   const titulo = p ? p.name : s ? s.name : r.dias === 1 ? 'Entrenamiento de racha' : 'Entrenamientos de racha'
   const bajo = p ? 'Premio ganado' : s ? `${plural(s.exs.reduce((n, e) => n + L.hechas(e).length, 0), 'serie', 'series')}, ${L.num(L.volumen(s), 0)} kg movidos` : 'Sin cortar la racha'
-  const letra = (t, y, px, col, max = 900, fam = "Numeros, 'Arial Narrow', sans-serif", peso = 800) => {
+  const letra = (t, y, px, col, max = 900, fam = 'Oxanium, sans-serif', peso = 700) => {
     x.textAlign = 'center'; x.fillStyle = col
     do { x.font = `${peso} ${px}px ${fam}`; px -= 4 } while (x.measureText(t).width > max && px > 30)
     x.fillText(t, 540, y)
   }
-  const circ = (rad, fill, stroke, w) => { x.beginPath(); x.arc(540, 760, rad, 0, 7); if (fill) { x.fillStyle = fill; x.fill() } if (stroke) { x.strokeStyle = stroke; x.lineWidth = w; x.stroke() } }
-  // El fondo cambia si el disco es del mismo azul
-  x.fillStyle = color === 'azul' ? '#14212E' : '#0A4DA3'; x.fillRect(0, 0, 1080, 1920)
-  const tinta = claro(color) ? '#14212E' : '#FFFFFF'
-  x.fillStyle = '#8C99A5'; x.fillRect(0, 742, 1080, 36)
-  circ(440, HEX[color], 'rgba(0,0,0,.25)', 6); circ(370, null, claro(color) ? 'rgba(20,33,46,.4)' : 'rgba(255,255,255,.45)', 8)
-  x.textBaseline = 'middle'; letra(cifra, s ? 730 : 790, 460, tinta, 620)
-  if (s) letra(cifra === '1' ? 'minuto' : 'minutos', 985, 90, tinta, 500)
-  x.textBaseline = 'alphabetic'; letra(titulo, 1370, 130, '#FFFFFF'); letra(bajo, 1445, 46, 'rgba(255,255,255,.85)', 900, 'system-ui, sans-serif', 500)
+  const luz = HEX[color], anillo = (rad, w, brillo, trazo = [], alfa = 1) => {
+    x.save(); x.globalAlpha = alfa; x.shadowColor = luz; x.shadowBlur = brillo; x.strokeStyle = luz; x.lineWidth = w; x.setLineDash(trazo)
+    x.beginPath(); x.arc(540, 760, rad, 0, 7); x.stroke(); x.restore()
+  }
+  x.fillStyle = '#080C1A'; x.fillRect(0, 0, 1080, 1920)
+  const halo = x.createRadialGradient(540, 760, 60, 540, 760, 900)
+  halo.addColorStop(0, `${luz}55`); halo.addColorStop(1, `${luz}00`); x.fillStyle = halo; x.fillRect(0, 0, 1080, 1920)
+  x.fillStyle = '#5E6C96'; x.fillRect(0, 748, 1080, 24)
+  x.fillStyle = '#0D1326'; x.beginPath(); x.arc(540, 760, 430, 0, 7); x.fill()
+  anillo(425, 34, 90); anillo(355, 6, 0, [2 * Math.PI * 355 / 12 * .75, 2 * Math.PI * 355 / 12 * .25], .6)
+  x.textBaseline = 'middle'; letra(cifra, s ? 730 : 780, 340, '#FFFFFF', 580)
+  if (s) letra(cifra === '1' ? 'minuto' : 'minutos', 945, 72, luz, 460)
+  x.textBaseline = 'alphabetic'; letra(titulo, 1370, 96, '#FFFFFF'); letra(bajo, 1450, 46, '#A9B5D9', 900, 'system-ui, sans-serif', 500)
   if (S.usuario) letra(Nombre(S.usuario), 1540, 46, '#FFFFFF', 900, 'system-ui, sans-serif', 700)
   const blob = await new Promise(ok => c.toBlob(ok, 'image/png'))
   return new File([blob], 'mi-rutina.png', { type: 'image/png' })
@@ -250,6 +271,30 @@ const vBienvenida = () => `<div class="hola"><h1>Mi rutina</h1>${barraSvg(['rojo
     <button class="link centro" data-a="sinclave">Usar sin clave, solo en este celular</button></div>${esMovil ? '' : instalar(true)}`
 const cabecera = t => `<div class="cab"><h1>${esc(t)}</h1><button class="yo" data-a="tab" data-v="ajustes" aria-label="Cuenta y ajustes">${S.usuario ? esc(S.usuario[0].toUpperCase()) : ICONO.ajustes}</button></div>`
 
+// ── Sueño ──
+function lineaSueno() {
+  const s = S.sueno.find(x => x.d === L.ymd()), p = L.promedioSueno(S.sueno, L.ymd())
+  const abajo = s && s.min < 360 ? 'Dormiste poco. Si hoy te cuesta, mantén el peso en vez de subirlo.' : p ? `Promedio de la semana: ${L.horas(p.min)}.` : 'Dormir 7 a 9 horas ayuda a ganar músculo.'
+  return `<button class="racha sueno" data-a="sueno" data-v="${L.ymd()}">${ICONO.luna}<span><b>${s ? `Dormiste ${L.horas(s.min)}` : '¿Cuánto dormiste anoche?'}</b><span class="tenue chico">${abajo}</span></span><span class="link">${s ? 'Cambiar' : 'Anotar'}</span></button>`
+}
+const CALIDAD = { 1: 'Mal', 2: 'Regular', 3: 'Bien' }
+function formSueno(d) {
+  const s = S.sueno.find(x => x.d === d), base = s || S.sueno.at(-1) || { de: '23:00', a: '07:00' }
+  dialogo(`<h3>Horas de sueño</h3><form data-f="sueno">
+    <label class="campo">Día en que despertaste<input type="date" name="d" value="${d}" max="${L.ymd()}" required></label>
+    <div class="dos"><label class="campo">Me dormí<input type="time" name="de" value="${base.de}" required></label><label class="campo">Desperté<input type="time" name="a" value="${base.a}" required></label></div>
+    <div class="cifra total" id="total" aria-live="polite">${L.horas(L.minutosSueno(base.de, base.a))}</div>
+    <fieldset><legend>¿Cómo dormiste? (opcional)</legend><div class="opciones">${Object.entries(CALIDAD).map(([k, n]) => `<label><input type="radio" name="cal" value="${k}" ${s?.cal === +k ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></fieldset>
+    <button class="btn pri ancho" autofocus>Guardar</button></form><button class="btn ancho" data-a="cerrar">Cancelar</button>`)
+}
+function vSueno() {
+  const p = L.promedioSueno(S.sueno, L.ymd())
+  return `<h2 id="sueno">Sueño</h2>${p ? `<div class="cifras"><div><div class="cifra">${L.horas(p.min)}</div><span>promedio de ${p.n === 1 ? '1 noche' : `${p.n} noches`} en los últimos 7 días</span></div></div>` : ''}
+    ${S.sueno.length ? graficoSueno() : '<p class="tenue">Anota a qué hora te dormiste y despertaste. Aquí verás tu promedio.</p>'}
+    <button class="btn ancho" data-a="sueno" data-v="${L.ymd()}">Anotar sueño</button>
+    ${S.sueno.length ? `<details><summary>Ver noches</summary><table><tr><th>Fecha</th><th>Sueño</th><th></th></tr>${S.sueno.slice(-60).reverse().map(n => `<tr><td>${corta(n.d)}</td><td>${L.horas(n.min)}<br><span class="tenue chico">${n.de} a ${n.a}${n.cal ? `, ${CALIDAD[n.cal].toLowerCase()}` : ''}</span></td><td><button class="link" data-a="sueno" data-v="${n.d}">Editar</button> <button class="link peligro" data-a="borrasueno" data-v="${n.d}" style="margin-left:12px">Borrar</button></td></tr>`).join('')}</table></details>` : ''}`
+}
+
 // ── Pantalla: Hoy ──
 function vHoy() {
   if (S.active) return vSesion()
@@ -258,10 +303,10 @@ function vHoy() {
   const tira = `<div class="dias">${SEMANA.map(n => `<button data-a="dia" data-v="${n}" aria-pressed="${n === ui.dow}" aria-label="${DIAS[n]}${ok.has(n) ? ', hecho' : ''}" class="${n === hoy ? 'hoy' : ''} ${diaDe(n)?.exs.length ? '' : 'descanso'}">${DIAS[n].slice(0, 2)}${ok.has(n) ? '<i>✓</i>' : ''}</button>`).join('')}</div>`
   if (!d?.exs.length) {
     const sig = [1, 2, 3, 4, 5, 6, 7].map(i => diaDe((ui.dow + i) % 7)).find(x => x?.exs.length)
-    return `${cabecera('Descanso')}${tira}${barraSemana()}${lineaRacha()}<p style="margin-top:20px">El músculo crece mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
+    return `${cabecera('Descanso')}${tira}${barraSemana()}${lineaRacha()}${lineaSueno()}<p style="margin-top:20px">El músculo crece mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
       ${sig ? `<button class="btn ancho" data-a="dia" data-v="${sig.dow}">Ver ${DIAS[sig.dow].toLowerCase()}: ${esc(sig.name.toLowerCase())}</button>` : ''}${instalar()}`
   }
-  return `${cabecera(d.name)}${tira}${barraSemana()}${lineaRacha()}
+  return `${cabecera(d.name)}${tira}${barraSemana()}${lineaRacha()}${lineaSueno()}
     ${ok.has(d.dow) ? '<button class="btn ancho" data-a="empezar">Repetir entrenamiento</button>' : ''}
     <h2>${plural(d.exs.length, 'ejercicio', 'ejercicios')}</h2><p class="tenue chico">Toca uno para ver cómo se hace.</p>
     <ul class="lista">${d.exs.map(e => {
@@ -277,7 +322,7 @@ function vSesion() {
   const a = S.active, tot = a.exs.reduce((n, e) => n + e.sets.length, 0), ok = a.exs.reduce((n, e) => n + L.hechas(e).length, 0)
   const lista = e => L.hechas(e).length === e.sets.length
   return `<div class="fila entre"><div><b>${esc(a.name)}</b><span class="tenue chico" style="display:block">${ok} de ${tot} series</span></div>
-      <div class="fila"><span class="cifra" style="font-size:36px" id="reloj" aria-label="Tiempo de sesión"></span><button class="btn" data-a="terminar">Terminar</button></div></div>
+      <div class="fila"><span class="cifra" id="reloj" aria-label="Tiempo de sesión"></span><button class="btn" data-a="terminar">Terminar</button></div></div>
     <progress max="${tot}" value="${ok}" aria-label="Series completadas"></progress>
     <div class="tira">${a.exs.map((e, i) => { const g = L.guia(e.name); return `<button data-a="abrir" data-v="${i}" aria-current="${i === ui.ej}" aria-label="${esc(e.name)}, ${L.hechas(e).length} de ${e.sets.length} series" class="${lista(e) ? 'ok' : ''}">${g ? `<img src="${g.fotos.at(-1)}" alt="">` : ''}<span>${lista(e) ? '✓' : `${L.hechas(e).length}/${e.sets.length}`}</span></button>` }).join('')}</div>
     ${ui.ej == null ? '<h1 style="margin-top:28px">Completo</h1><p style="margin-top:12px">Marcaste todas las series. Termina para guardar el entrenamiento, o toca un ejercicio para revisarlo.</p>' : vEjercicio(a.exs[ui.ej], !ok)}
@@ -318,7 +363,7 @@ function vProgreso() {
     <form data-f="peso" class="fila" style="align-items:end"><label class="campo" style="flex:1">Peso de hoy, en ayunas (kg)<input name="kg" inputmode="decimal" required autocomplete="off" placeholder="0,0"></label><button class="btn pri">Guardar</button></form>
     <p class="tenue chico" style="margin-top:8px">Pésate 3 mañanas por semana.</p>
     ${S.body.length ? `<details><summary>Ver pesajes</summary><table><tr><th>Fecha</th><th>Peso</th><th></th></tr>${[...S.body].reverse().map(b => `<tr><td>${corta(b.d)}</td><td>${L.num(b.kg)} kg</td><td><button class="link peligro" data-a="borrapeso" data-v="${b.d}">Borrar</button></td></tr>`).join('')}</table></details>` : ''}`
-  if (!ids.size) return `<h1>Progreso</h1>${cuerpo}<h2>Fuerza</h2><p class="tenue">Termina tu primer entrenamiento y aquí verás cómo suben tus pesos.</p>`
+  if (!ids.size) return `<h1>Progreso</h1>${cuerpo}${vSueno()}<h2>Fuerza</h2><p class="tenue">Termina tu primer entrenamiento y aquí verás cómo suben tus pesos.</p>`
   const sr = L.serieDe(S.sessions, ui.graf), fin = sr.at(-1), k = fin.kind, u = k !== 'corporal' ? 'kg' : fin.unit === 'seg' ? 's' : 'reps'
   const vs = sr.map(x => x.v), mejor = k === 'asistido' ? Math.min(...vs) : Math.max(...vs), rms = sr.map(x => x.rm).filter(Boolean)
   return `<h1>Progreso</h1><h2 style="margin-top:20px">Fuerza</h2>
@@ -328,7 +373,7 @@ function vProgreso() {
     ${grafico(`${ids.get(ui.graf)}, mejor marca por sesión`, sr.map(x => ({ d: x.date, v: x.v })), { u })}
     <p class="tenue chico">Mejor marca de cada sesión${k === 'asistido' ? '. Aquí bajar es progresar' : ''}.</p>
     <details><summary>Ver series</summary><table><tr><th>Fecha</th><th>Series</th></tr>${[...sr].reverse().map(x => `<tr><td>${corta(x.date)}</td><td>${x.sets.map(s => serieTxt(x, s)).join(', ')}</td></tr>`).join('')}</table></details>
-    ${cuerpo}<h2>Entrenamientos</h2><ul class="lista">${[...S.sessions].sort((a, b) => b.start - a.start).slice(0, 30).map(s => `<li><button class="item" data-a="versesion" data-v="${s.id}"><span><b>${esc(s.name)}</b><span class="tenue chico">${DIAS[L.fecha(s.date).getDay()]} ${corta(s.date)}</span></span><span class="dato tenue chico">${Math.round((s.end - s.start) / 6e4)} min<br>${L.num(L.volumen(s), 0)} kg movidos</span></button></li>`).join('')}</ul>`
+    ${cuerpo}${vSueno()}<h2>Entrenamientos</h2><ul class="lista">${[...S.sessions].sort((a, b) => b.start - a.start).slice(0, 30).map(s => `<li><button class="item" data-a="versesion" data-v="${s.id}"><span><b>${esc(s.name)}</b><span class="tenue chico">${DIAS[L.fecha(s.date).getDay()]} ${corta(s.date)}</span></span><span class="dato tenue chico">${Math.round((s.end - s.start) / 6e4)} min<br>${L.num(L.volumen(s), 0)} kg movidos</span></button></li>`).join('')}</ul>`
 }
 
 // ── Pantalla: Comida ──
@@ -496,7 +541,7 @@ function terminar() {
   guardar(); pantalla(); pintar(); scrollTo(0, 0)
   const viejo = !nube.token && Date.now() - (S.backup || S.created) > 12096e5
   const nuevos = misPremios().filter(p => p.listo && !tenia.has(p.id)), r = miRacha()
-  dialogo(`<h1 style="font-size:52px">Listo</h1><div class="cifras"><div><div class="cifra">${Math.max(1, Math.round((a.end - a.start) / 6e4))} min</div><span>duración</span></div><div><div class="cifra">${L.num(L.volumen(a), 0)} kg</div><span>movidos en total</span></div><div><div class="cifra">${r.dias}</div><span>de racha</span></div></div>
+  dialogo(`<h1>Listo</h1><div class="cifras"><div><div class="cifra">${Math.max(1, Math.round((a.end - a.start) / 6e4))} min</div><span>duración</span></div><div><div class="cifra">${L.num(L.volumen(a), 0)} kg</div><span>movidos en total</span></div><div><div class="cifra">${r.dias}</div><span>de racha</span></div></div>
     ${nuevos.length ? `<h3>${nuevos.length === 1 ? 'Ganaste un premio' : `Ganaste ${nuevos.length} premios`}</h3><ul class="medallas">${nuevos.map(p => `<li><button data-a="compartir" data-v="${p.id}" aria-label="Compartir ${p.name}">${discoSvg(p)}<b>${p.name}</b></button></li>`).join('')}</ul>` : ''}
     ${rec.length ? `<h3>${rec.length === 1 ? 'Nuevo récord' : 'Nuevos récords'}</h3><ul class="lista">${rec.map(r => { const u = r.ex.kind !== 'corporal' ? 'kg' : r.ex.unit === 'seg' ? 's' : 'reps'; return `<li class="item"><b>${esc(r.ex.name)}</b><span class="sube">${L.num(r.antes)} a ${L.num(r.v)} ${u}</span></li>` }).join('')}</ul>` : ''}
     <button class="btn ancho" data-a="compartir" data-v="sesion:${a.id}">Compartir entrenamiento</button>
@@ -597,6 +642,8 @@ const A = {
     dialogo(`<h3>${esc(s.name)}, ${corta(s.date)}</h3><ul class="lista">${s.exs.map(e => `<li style="padding:10px 0"><b>${esc(e.name)}</b><br><span class="tenue chico">${esc(ultimaTxt({ ex: e }))}</span></li>`).join('')}</ul><button class="btn pri ancho" data-a="cerrar">Cerrar</button><button class="link peligro" data-a="borrasesion" data-v="${s.id}">Borrar entrenamiento</button>`)
   },
   borrasesion(v) { confirmar('¿Borrar este entrenamiento?', 'También saldrá de tus gráficos y récords.', 'Borrar entrenamiento', () => { borrar(`s:${v}`); S.sessions = S.sessions.filter(s => s.id !== v); guardar(); pintar() }) },
+  sueno(v) { formSueno(v) },
+  borrasueno(v) { borrar(`n:${v}`); S.sueno = S.sueno.filter(n => n.d !== v); guardar(); pintar() },
   borrapeso(v) { borrar(`b:${v}`); S.body = S.body.filter(b => b.d !== v); guardar(); pintar() },
   extra() { S.extra = !S.extra; cambioCfg(); guardar(); avisar(S.extra ? 'Agregado al plan de comidas.' : 'Extra quitado.'); pintar() },
   editar(v) { editor(+v) },
@@ -695,6 +742,10 @@ document.addEventListener('change', ev => {
 })
 // Al cerrar se vacía, para que el video deje de sonar
 $('#dlg').addEventListener('close', () => { if (!$('#dlg').open) $('#dlg').innerHTML = '' })
+document.addEventListener('input', ev => {
+  const f = ev.target.closest('[data-f=sueno]')
+  if (f) { const m = L.minutosSueno(f.de.value, f.a.value); $('#total').textContent = m ? L.horas(m) : '–' }
+})
 document.addEventListener('focusin', ev => { if (ev.target.matches('.ajuste input')) ev.target.select() })
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('.ajuste input')) ev.target.blur() })
 
@@ -707,13 +758,20 @@ document.addEventListener('submit', async ev => {
     S.body = [...S.body.filter(b => b.d !== L.ymd()), { d: L.ymd(), kg, t: Date.now() }].sort((a, b) => a.d < b.d ? -1 : 1)
     guardar(); pintar(); return avisar('Peso guardado.')
   }
+  if (f.dataset.f === 'sueno') {
+    const min = L.minutosSueno(d.de, d.a)
+    if (!d.d || d.d > L.ymd()) return avisar('Elige una fecha que ya pasó.')
+    if (!(min >= 60 && min <= 960)) return avisar('Revisa las horas: debe ser entre 1 y 16 horas.')
+    S.sueno = [...S.sueno.filter(n => n.d !== d.d), { d: d.d, de: d.de, a: d.a, min, ...(d.cal && { cal: +d.cal }), t: Date.now() }].sort((a, b) => a.d < b.d ? -1 : 1)
+    guardar(); $('#dlg').close(); pintar(); return avisar(`Guardado: ${L.horas(min)} de sueño.`)
+  }
   if (f.dataset.f === 'clave') {
     let r
     try { r = await pedir('entrar', { clave: d.clave }) }
     catch (e) { return avisar(e.code === 401 ? 'Clave incorrecta.' : 'No se pudo conectar. Revisa tu internet.') }
     document.activeElement?.blur()
     const n = S.sessions.length
-    if (!S.usuario && (n || S.active)) return confirmar(`¿Lo anotado aquí es de ${esc(Nombre(r.usuario))}?`, 'Este celular tiene entrenamientos sin dueño. Se sumarán a esa cuenta.', `Sí, es de ${esc(Nombre(r.usuario))}`, () => entrar(r))
+    if (!S.usuario && (n || S.active || S.sueno.length)) return confirmar(`¿Lo anotado aquí es de ${esc(Nombre(r.usuario))}?`, 'Este celular tiene datos sin dueño. Se sumarán a esa cuenta.', `Sí, es de ${esc(Nombre(r.usuario))}`, () => entrar(r))
     return entrar(r)
   }
   const n = k => L.leerNum(d[k]), i = +f.dataset.v, name = d.name.trim()
@@ -739,7 +797,7 @@ async function restaurar(i) {
     const t = Date.now()
     S = { ...inicial(), ...d, usuario: S.usuario, active: null, timer: null, cfgT: t }
     // Marcados como recientes: si se habían borrado, vuelven
-    S.sessions.forEach(s => { s.m = t }); S.body.forEach(b => { b.t = t }); ui.ej = null; ui.editDia = null; guardar(); pantalla(); pintar(); avisar('Respaldo restaurado.')
+    S.sessions.forEach(s => { s.m = t }); S.body.forEach(b => { b.t = t }); S.sueno.forEach(n => { n.t = t }); ui.ej = null; ui.editDia = null; guardar(); pantalla(); pintar(); avisar('Respaldo restaurado.')
   })
 }
 
@@ -785,4 +843,4 @@ try {
   console.error(e)
   $('#app').innerHTML = '<h1>No se pudo abrir</h1><p style="margin-top:16px">El navegador no deja guardar datos. Sal del modo privado y vuelve a abrir la app.</p>'
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=9', { scope: '/gym/' }).catch(() => {})
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=11', { scope: '/gym/' }).catch(() => {})

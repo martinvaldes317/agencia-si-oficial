@@ -168,11 +168,25 @@ export function ritmo(body) {
   return { kg, estado: kg <= 0 ? 'nada' : kg < 0.15 ? 'lento' : kg <= 0.3 ? 'meta' : 'rapido' }
 }
 
+// ── Sueño: una noche por fecha de despertar, { d, de: '23:30', a: '07:15', min, cal? } ──
+export function minutosSueno(de, a) {
+  const m = h => { const x = /^(\d\d):(\d\d)/.exec(h || ''); return x ? x[1] * 60 + +x[2] : NaN }
+  return (m(a) - m(de) + 1440) % 1440 // cruza la medianoche
+}
+export const horas = min => { const h = Math.floor(Math.round(min) / 60), m = Math.round(min) % 60; return `${h} h${m ? ` ${m} min` : ''}` }
+// Promedio de las noches anotadas entre las últimas n fechas
+export function promedioSueno(sueno, hoy, n = 7) {
+  const x = fecha(hoy); x.setDate(x.getDate() - n + 1)
+  const l = sueno.filter(s => s.d >= ymd(x) && s.d <= hoy)
+  return l.length ? { n: l.length, min: l.reduce((t, s) => t + s.min, 0) / l.length } : null
+}
+
 export function respaldoValido(d) {
   return !!d && d.v === 1 && Array.isArray(d.routine) && Array.isArray(d.sessions) && Array.isArray(d.body) &&
     d.routine.every(x => Number.isInteger(x.dow) && Array.isArray(x.exs)) &&
     d.sessions.every(s => typeof s.date === 'string' && Array.isArray(s.exs) && s.exs.every(e => Array.isArray(e.sets))) &&
-    d.body.every(b => typeof b.d === 'string' && Number.isFinite(b.kg))
+    d.body.every(b => typeof b.d === 'string' && Number.isFinite(b.kg)) &&
+    (d.sueno === undefined || Array.isArray(d.sueno) && d.sueno.every(n => typeof n.d === 'string' && Number.isFinite(n.min)))
 }
 
 // ── Sincronización ──
@@ -180,7 +194,7 @@ export function respaldoValido(d) {
 export const compartido = S => ({
   v: 1, routine: S.routine, extra: S.extra, barKg: S.barKg, cfgT: S.cfgT || 0,
   sessions: S.sessions, body: S.body, meals: S.meals, mealsT: S.mealsT || {},
-  borrados: S.borrados || {}, created: S.created,
+  borrados: S.borrados || {}, created: S.created, sueno: S.sueno || [],
 })
 // Une dos estados sin perder nada: fusionar(a, b) equivale a fusionar(b, a)
 export function fusionar(a, b) {
@@ -209,6 +223,7 @@ export function fusionar(a, b) {
     body: unir(hay ? real(a.body) : a.body, hay ? real(b.body) : b.body, x => x.d, tb, 'b:').sort((x, y) => x.d < y.d ? -1 : 1),
     meals, mealsT, borrados: Object.fromEntries(Object.entries(borrados).sort((x, y) => x[0] < y[0] ? -1 : 1)),
     created: Math.min(a.created, b.created),
+    sueno: unir(a.sueno, b.sueno, x => x.d, tb, 'n:').sort((x, y) => x.d < y.d ? -1 : 1),
   }
 }
 

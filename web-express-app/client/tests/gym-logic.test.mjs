@@ -103,3 +103,20 @@ test('guía: los 26 ejercicios tienen texto y fotos; un nombre cambiado no hered
   for (const n of nombres) { const g = L.guia(n); assert.ok(g?.texto, n); assert.match(g.video, /^[\w-]{11}$/); for (const f of g.fotos) assert.ok(existsSync(new URL(`../public${f}`, import.meta.url)), f) }
   assert.equal(L.guia(' JALON al pecho ').id, 'jalon'); assert.equal(L.guia('Sentadilla búlgara'), null)
 })
+
+test('sueño: cruza la medianoche, promedia la semana y se sincroniza', () => {
+  assert.equal(L.minutosSueno('23:30', '07:15'), 465)
+  assert.equal(L.minutosSueno('01:00', '08:00'), 420)
+  assert.ok(Number.isNaN(L.minutosSueno('', '08:00')))
+  assert.equal(L.horas(465), '7 h 45 min'); assert.equal(L.horas(420), '7 h'); assert.equal(L.horas(479.7), '8 h')
+  const n = (d, min, t = 1) => ({ d, de: '23:00', a: '07:00', min, t })
+  assert.deepEqual(L.promedioSueno([n('2026-12-21', 60), n('2026-12-22', 400), n('2026-12-28', 500)], '2026-12-28'), { n: 2, min: 450 })
+  assert.equal(L.promedioSueno([], '2026-12-28'), null)
+  const base = { v: 1, routine: [], sessions: [], body: [], meals: {}, created: 1 }
+  const r = igual({ ...base, sueno: [n('2026-12-27', 400), n('2026-12-28', 420)] }, { ...base, sueno: [n('2026-12-28', 480, 5)] })
+  assert.deepEqual(r.sueno.map(x => x.min), [400, 480])
+  // Un celular con la versión anterior no trae sueño: no se pierde. Y lo borrado no vuelve
+  assert.equal(igual(r, base).sueno.length, 2)
+  assert.deepEqual(igual(r, { ...base, borrados: { 'n:2026-12-28': 9 } }).sueno.map(x => x.d), ['2026-12-27'])
+  assert.ok(L.respaldoValido(base) && !L.respaldoValido({ ...base, sueno: [{ d: 1 }] }))
+})
