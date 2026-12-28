@@ -225,3 +225,9 @@ dialog:focus { outline: none }
 .focos { display: flex; gap: 5px; margin-top: 9px } .focos i { flex: 1; max-width: 34px; padding: 3px 0; border-radius: 5px; background: var(--hoja); color: var(--tinta2); font-style: normal; font-size: 12px; font-weight: 700; text-align: center }
 .focos .on { background: var(--azul); color: var(--sobre-azul); animation: foco .4s calc(.7s + var(--i) * .14s) backwards }
 @keyframes foco { from { background: var(--hoja); color: var(--tinta2); transform: scale(.7) } 60% { transform: scale(1.18) } }
+
+/* Peso objetivo */
+.racha.meta { margin-top: 0 } .racha.meta .cifra { font-size: 36px; color: var(--verde) } .racha.meta small { font-size: 16px } .racha.meta + .racha { margin-top: 0 }
+.riel { display: block; height: 8px; margin-top: 8px; border-radius: 4px; overflow: hidden; background: var(--linea) }
+.riel i { display: block; height: 100%; min-width: 8px; border-radius: 4px; background: var(--verde); box-shadow: 0 0 10px var(--verde) }
+.lameta .riel { margin: 10px 0 6px } .grafico .lmeta { stroke: var(--verde); stroke-width: 1.5; stroke-dasharray: 5 4 } .grafico .tmeta { fill: var(--verde); font-weight: 700 }

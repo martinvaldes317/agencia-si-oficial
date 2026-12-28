@@ -1,4 +1,4 @@
-import * as L from './logic.js?v=8'
+import * as L from './logic.js?v=9'
 
 const $ = s => document.querySelector(s)
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -184,10 +184,11 @@ function barraPeso(w) {
     `<p class="tenue chico">${t}${p.falta ? `. Faltan ${L.num(p.falta)} kg por lado que no se pueden armar` : ''}</p>`
 }
 
-function grafico(id, pts, { u, sueltos = [] }) {
+function grafico(id, pts, { u, sueltos = [], meta = null }) {
   const W = 340, H = 170, izq = 38, der = 14, arr = 30, aba = 24
   const todos = [...pts, ...sueltos], t = p => +L.fecha(p.d)
-  let lo = Math.min(...todos.map(p => p.v)), hi = Math.max(...todos.map(p => p.v))
+  const vs = [...todos.map(p => p.v), ...(meta == null ? [] : [meta])]
+  let lo = Math.min(...vs), hi = Math.max(...vs)
   const aire = Math.max((hi - lo) * .15, hi * .01, .5); lo = Math.max(0, lo - aire); hi += aire
   const t0 = Math.min(...todos.map(t)), t1 = Math.max(...todos.map(t))
   const x = p => t1 === t0 ? (izq + W - der) / 2 : izq + (t(p) - t0) / (t1 - t0) * (W - izq - der)
@@ -197,6 +198,7 @@ function grafico(id, pts, { u, sueltos = [] }) {
   return `<div class="grafico" data-pts='${esc(JSON.stringify(datos))}'><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(id)}">
     ${guias}<text x="${izq}" y="${H - 6}">${corta(L.ymd(new Date(t0)))}</text>${t1 > t0 ? `<text x="${W - der}" y="${H - 6}" text-anchor="end">${corta(L.ymd(new Date(t1)))}</text>` : ''}
     <line class="cruz" y1="${arr}" y2="${H - aba}" x1="-9" x2="-9"/>
+    ${meta == null ? '' : `<line class="lmeta" x1="${izq}" x2="${W - der}" y1="${y(meta)}" y2="${y(meta)}"/><text class="tmeta" x="${W - der}" y="${y(meta) - 5}" text-anchor="end">Meta ${L.num(meta)}</text>`}
     ${sueltos.map(p => `<circle class="suelto" cx="${x(p)}" cy="${y(p.v)}" r="3"/>`).join('')}
     <polyline class="linea" points="${pts.map(p => `${x(p)},${y(p.v)}`).join(' ')}"/>
     ${pts.map(p => `<circle class="punto" cx="${x(p)}" cy="${y(p.v)}" r="5"/>`).join('')}</svg><div class="globo" hidden></div></div>`
@@ -331,6 +333,26 @@ function vSueno() {
     ${S.sueno.length ? `<details><summary>Ver noches</summary><table><tr><th>Fecha</th><th>Sueño</th><th></th></tr>${S.sueno.slice(-60).reverse().map(n => `<tr><td>${corta(n.d)}</td><td>${L.horas(n.min)}<br><span class="tenue chico">${n.de} a ${n.a}${n.cal ? `, ${CALIDAD[n.cal].toLowerCase()}` : ''}</span></td><td><button class="link" data-a="sueno" data-v="${n.d}">Editar</button> <button class="link peligro" data-a="borrasueno" data-v="${n.d}" style="margin-left:12px">Borrar</button></td></tr>`).join('')}</table></details>` : ''}`
 }
 
+// ── Peso objetivo (viene en el perfil privado) ──
+function miMeta() {
+  const o = S.perfil?.objetivo
+  if (!o) return null
+  const p = L.promedios(S.body).at(-1)
+  return { o, ...L.avanceMeta(o, p ? p.kg : o.desde, L.ymd()) }
+}
+const fechaLarga = s => L.fecha(s).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })
+const estadoMeta = m => m.lista ? '¡Meta cumplida! Ahora toca mantenerla.' : m.dias < 0 ? `Te faltan ${L.num(m.faltan, 1)} kg. La fecha ya pasó: pon una nueva y sigue.`
+  : `Faltan ${L.num(m.faltan, 1)} kg y ${m.dias ? plural(m.dias, 'día', 'días') : 'es hoy'}.`
+const barraMeta = m => `<span class="riel" role="img" aria-label="${Math.round(m.parte * 100)} % del camino"><i style="width:${m.parte * 100}%"></i></span>`
+function lineaMeta() {
+  const m = miMeta()
+  return m ? `<button class="racha meta" data-a="tab" data-v="progreso"><span class="cifra">${L.num(m.o.kg)}<small> kg</small></span><span><b>Tu meta al ${fechaLarga(m.o.fecha)}</b><span class="tenue chico">${estadoMeta(m)}</span>${barraMeta(m)}</span></button>` : ''
+}
+function vMeta() {
+  const m = miMeta()
+  return m ? `<div class="nota lameta"><b>Meta: ${L.num(m.o.kg)} kg al ${fechaLarga(m.o.fecha)}</b><p>${estadoMeta(m)}</p>${barraMeta(m)}<span class="fila entre chico tenue"><span>${L.num(m.o.desde)} kg</span><span>${L.num(m.o.kg)} kg</span></span></div>` : ''
+}
+
 // ── Pantalla: Hoy ──
 function vHoy() {
   if (S.active) return vSesion()
@@ -338,10 +360,10 @@ function vHoy() {
   const tira = `<div class="dias">${SEMANA.map(n => `<button data-a="dia" data-v="${n}" aria-pressed="${n === ui.dow}" aria-label="${DIAS[n]}${ok.has(n) ? ', hecho' : ''}" class="${n === hoy ? 'hoy' : ''} ${diaDe(n)?.exs.length ? '' : 'descanso'}">${DIAS[n].slice(0, 2)}${ok.has(n) ? '<i>✓</i>' : ''}</button>`).join('')}</div>`
   if (!d?.exs.length) {
     const sig = [1, 2, 3, 4, 5, 6, 7].map(i => diaDe((ui.dow + i) % 7)).find(x => x?.exs.length)
-    return `${cabecera('Descanso')}${tira}${barraSemana()}${lineaRacha()}${lineaSueno()}<p style="margin-top:20px">El músculo ${baja() ? 'se recupera' : 'crece'} mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
+    return `${cabecera('Descanso')}${tira}${barraSemana()}${lineaMeta()}${lineaRacha()}${lineaSueno()}<p style="margin-top:20px">El músculo ${baja() ? 'se recupera' : 'crece'} mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
       ${sig ? `<button class="btn ancho" data-a="dia" data-v="${sig.dow}">Ver ${DIAS[sig.dow].toLowerCase()}: ${esc(sig.name.toLowerCase())}</button>` : ''}${instalar()}`
   }
-  return `${cabecera(d.name)}${tira}${barraSemana()}${lineaRacha()}${lineaSueno()}
+  return `${cabecera(d.name)}${tira}${barraSemana()}${lineaMeta()}${lineaRacha()}${lineaSueno()}
     ${ok.has(d.dow) ? '<button class="btn ancho" data-a="empezar">Repetir entrenamiento</button>' : ''}
     <h2>${plural(d.exs.length, 'ejercicio', 'ejercicios')}</h2><p class="tenue chico">Toca uno para ver cómo se hace.</p>
     <ul class="lista">${d.exs.map(e => {
@@ -393,15 +415,15 @@ function vProgreso() {
   S.routine.forEach(d => d.exs.forEach(e => { if (ids.has(e.id)) ids.set(e.id, e.name) }))
   if (!ids.has(ui.graf)) ui.graf = [...ids.keys()][0]
   const pr = L.promedios(S.body), r = pr.length ? L.ritmo(S.body, baja()) : null
-  const cuerpo = `<h2 style="margin-top:20px">Peso corporal</h2>
-    ${pr.length ? `<div class="cifras"><div><div class="cifra">${L.num(pr.at(-1).kg, 1)} kg</div><span>promedio de la semana</span></div>${r ? `<div><div class="cifra">${r.kg > 0 ? '+' : ''}${L.num(r.kg)}</div><span>kg por semana${!conPlan() ? '' : baja() ? ' (meta −0,25 a −0,6)' : ' (meta 0,15 a 0,3)'}</span></div>` : ''}</div>
-      ${grafico('Peso corporal, promedio semanal', pr.map(p => ({ d: p.semana, v: p.kg, et: `Semana del ${corta(p.semana)}` })), { u: 'kg', sueltos: S.body.map(b => ({ d: b.d, v: b.kg })) })}
+  const cuerpo = `<h2 style="margin-top:20px">Peso corporal</h2>${vMeta()}
+    ${pr.length ? `<div class="cifras"><div><div class="cifra">${L.num(pr.at(-1).kg, 1)} kg</div><span>promedio de la semana</span></div>${r ? `<div><div class="cifra">${r.kg > 0 ? '+' : ''}${L.num(r.kg)}</div><span>kg por semana${!conPlan() ? '' : baja() ? ' (ideal −0,25 a −0,75)' : ' (meta 0,15 a 0,3)'}</span></div>` : ''}</div>
+      ${grafico('Peso corporal, promedio semanal', pr.map(p => ({ d: p.semana, v: p.kg, et: `Semana del ${corta(p.semana)}` })), { u: 'kg', sueltos: S.body.map(b => ({ d: b.d, v: b.kg })), meta: S.perfil?.objetivo?.kg })}
       <p class="clave"><span><i></i>Promedio semanal</span><span><i class="p"></i>Cada pesaje</span></p>` : ''}
     ${!r ? '<p class="tenue chico">Con 2 semanas de pesajes verás a qué ritmo cambia.</p>' : !conPlan() ? '' : `<div class="nota">${(baja() ? {
       nada: '<b>No has bajado en 2 semanas o más.</b><p>Revisa las porciones de pan, arroz, papas y aceite, y camina 20 minutos más al día. No te saltes comidas.</p>',
-      lento: '<b>Bajas, pero más lento que la meta.</b><p>Vas bien. Revisa las porciones y lo que comes fuera del plan.</p>',
-      meta: '<b>Vas en la meta.</b><p>Mantén las comidas como están.</p>',
-      rapido: '<b>Bajas más rápido que la meta.</b><p>Así también se pierde músculo. Agrega 1 fruta y 1 yogur al día.</p>' } : {
+      lento: '<b>Bajas, pero lento.</b><p>Vas bien. Revisa las porciones y lo que comes fuera del plan.</p>',
+      meta: '<b>Vas a buen ritmo.</b><p>Mantén las comidas como están.</p>',
+      rapido: '<b>Bajas demasiado rápido.</b><p>Así también se pierde músculo. Agrega 1 fruta y 1 yogur al día.</p>' } : {
       nada: `<b>No has subido en 2 semanas o más.</b><p>Agrega 30 g de maní y 1 plátano al día.</p>${S.extra ? '<p class="tenue chico">Ya está en tu plan. Si sigues igual, suma otra porción.</p>' : '<button class="btn ancho" data-a="extra">Agregar al plan de comidas</button>'}`,
       lento: '<b>Subes, pero más lento que la meta.</b><p>Revisa si estás completando todas las comidas.</p>',
       meta: '<b>Vas en la meta.</b><p>Mantén las comidas como están.</p>',
@@ -902,6 +924,6 @@ if (sw && (location.protocol === 'https:' || location.hostname === 'localhost'))
   let habia = !!sw.controller, lista = false
   const aplicar = () => { if (lista && !$('#dlg').open && !document.activeElement?.matches('input, select')) location.reload() }
   sw.addEventListener('controllerchange', () => { if (habia) { lista = true; aplicar() } habia = true })
-  const reg = sw.register('/gym/sw.js?v=17', { scope: '/gym/' }).catch(() => null)
+  const reg = sw.register('/gym/sw.js?v=18', { scope: '/gym/' }).catch(() => null)
   document.addEventListener('visibilitychange', () => { if (lista) aplicar(); else if (!document.hidden) reg.then(r => r?.update()).catch(() => {}) })
 }

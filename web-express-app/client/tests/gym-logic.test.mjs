@@ -138,3 +138,12 @@ test('ritmo cuando la meta es bajar', () => {
   const r = kg => L.ritmo([{ d: '2026-12-28', kg: 80 }, { d: '2027-01-12', kg }], true).estado
   assert.deepEqual([80.4, 80, 79.7, 79.2, 78].map(r), ['nada', 'nada', 'lento', 'meta', 'rapido'])
 })
+
+test('peso objetivo: lo que falta, avance y días', () => {
+  const o = { kg: 80, desde: 85, fecha: '2027-02-10' }
+  assert.deepEqual(L.avanceMeta(o, 85, '2027-01-10'), { faltan: 5, lista: false, parte: 0, dias: 31 })
+  assert.deepEqual(L.avanceMeta(o, 82.5, '2027-02-10'), { faltan: 2.5, lista: false, parte: .5, dias: 0 })
+  assert.deepEqual(L.avanceMeta(o, 86, '2027-02-11'), { faltan: 6, lista: false, parte: 0, dias: -1 })
+  assert.ok(L.avanceMeta(o, 79.8, '2027-02-01').lista)
+  assert.equal(L.avanceMeta({ kg: 60, desde: 55, fecha: '2027-02-10' }, 56, '2027-01-10').faltan, 4)
+})

@@ -206,7 +206,7 @@ export function ritmo(body, bajar = false) {
   const ini = p.filter(x => semanasEntre(x.semana, fin.semana) >= 2).at(-1)
   if (!ini) return null
   const kg = Math.round((fin.kg - ini.kg) / semanasEntre(ini.semana, fin.semana) * 100) / 100
-  if (bajar) return { kg, estado: kg > -0.1 ? 'nada' : kg > -0.25 ? 'lento' : kg >= -0.6 ? 'meta' : 'rapido' }
+  if (bajar) return { kg, estado: kg > -0.1 ? 'nada' : kg > -0.25 ? 'lento' : kg >= -0.75 ? 'meta' : 'rapido' }
   return { kg, estado: kg <= 0 ? 'nada' : kg < 0.15 ? 'lento' : kg <= 0.3 ? 'meta' : 'rapido' }
 }
 
@@ -221,6 +221,13 @@ export function promedioSueno(sueno, hoy, n = 7) {
   const x = fecha(hoy); x.setDate(x.getDate() - n + 1)
   const l = sueno.filter(s => s.d >= ymd(x) && s.d <= hoy)
   return l.length ? { n: l.length, min: l.reduce((t, s) => t + s.min, 0) / l.length } : null
+}
+
+// Peso objetivo con fecha: { kg, desde, fecha }. Sirve para bajar o para subir
+export function avanceMeta(o, kg, hoy) {
+  const total = o.desde - o.kg, hecho = o.desde - kg
+  const faltan = Math.round((total > 0 ? kg - o.kg : o.kg - kg) * 10) / 10
+  return { faltan: Math.max(0, faltan), lista: faltan <= 0, parte: Math.min(1, Math.max(0, hecho / total)), dias: Math.round((fecha(o.fecha) - fecha(hoy)) / 864e5) }
 }
 
 export function respaldoValido(d) {
