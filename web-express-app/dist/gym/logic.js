@@ -211,3 +211,48 @@ export function fusionar(a, b) {
     created: Math.min(a.created, b.created),
   }
 }
+
+// ── Racha y premios (se calculan del historial: no hay nada extra que sincronizar) ──
+// Suma entrenamientos mientras cada semana cerrada tenga todos los del plan menos uno.
+// No es diaria a propósito: los descansos son parte del plan. La primera semana siempre vale.
+export function racha(sessions, hoy, plan = 5) {
+  const sem = new Map()
+  for (const s of sessions) {
+    const k = lunesDe(s.date), w = sem.get(k) || { dias: new Set(), plan: 0 }
+    w.dias.add(s.date); w.plan = Math.max(w.plan, s.plan || 0); sem.set(k, w)
+  }
+  const minimo = w => Math.max(1, (w?.plan || plan) - 1), actual = lunesDe(hoy), r = { dias: 0, mejor: 0, faltan: 0, completas: 0 }
+  if (!sem.size) return r
+  const primera = [...sem.keys()].sort()[0]
+  for (let k = primera, n = 0; k <= actual && n < 5000; n++) {
+    const w = sem.get(k), t = w?.dias.size || 0
+    if (w && t >= (w.plan || plan)) r.completas++
+    r.mejor = Math.max(r.mejor, r.dias + t) // lo ya alcanzado no se pierde si la semana cierra mal
+    r.dias = k === primera || k === actual || t >= minimo(w) ? r.dias + t : 0
+    if (k === actual) r.faltan = k === primera ? 0 : Math.max(0, minimo(w) - t)
+    const d = fecha(k); d.setDate(d.getDate() + 7); k = ymd(d)
+  }
+  return r
+}
+export const PREMIOS = [
+  ['entrenos', 1, 'Primer entrenamiento', 'verde'], ['entrenos', 10, '10 entrenamientos', 'verde'], ['entrenos', 50, '50 entrenamientos', 'verde'], ['entrenos', 100, '100 entrenamientos', 'verde'],
+  ['racha', 5, 'Racha de 5', 'rojo'], ['racha', 15, 'Racha de 15', 'rojo'], ['racha', 30, 'Racha de 30', 'rojo'], ['racha', 60, 'Racha de 60', 'rojo'],
+  ['semanas', 1, 'Semana completa', 'azul'], ['semanas', 4, '4 semanas completas', 'azul'], ['semanas', 12, '12 semanas completas', 'azul'],
+  ['records', 1, 'Primer récord', 'amarillo'], ['records', 10, '10 récords', 'amarillo'], ['records', 50, '50 récords', 'amarillo'],
+  ['kilos', 10000, '10 toneladas movidas', 'blanco'], ['kilos', 50000, '50 toneladas movidas', 'blanco'], ['kilos', 200000, '200 toneladas movidas', 'blanco'],
+].map(([tipo, meta, name, color]) => ({ id: `${tipo}-${meta}`, tipo, meta, name, color, cifra: tipo === 'kilos' ? `${meta / 1000} t` : String(meta) }))
+
+export function premios(sessions, hoy, plan) {
+  const r = racha(sessions, hoy, plan), mejor = new Map(), v = { entrenos: sessions.length, racha: r.mejor, semanas: r.completas, records: 0, kilos: 0 }
+  for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
+    v.kilos += volumen(s)
+    for (const ex of s.exs) {
+      const m = marca(ex)
+      if (m == null) continue
+      const x = ex.kind === 'asistido' ? -m : m, antes = mejor.get(ex.id)
+      if (antes != null && x > antes) v.records++
+      if (antes == null || x > antes) mejor.set(ex.id, x)
+    }
+  }
+  return PREMIOS.map(p => ({ ...p, valor: Math.min(v[p.tipo], p.meta), listo: v[p.tipo] >= p.meta }))
+}

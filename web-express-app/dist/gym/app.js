@@ -1,4 +1,4 @@
-import * as L from './logic.js?v=2'
+import * as L from './logic.js?v=3'
 
 const $ = s => document.querySelector(s)
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -164,6 +164,66 @@ function grafico(id, pts, { u, sueltos = [] }) {
     ${pts.map(p => `<circle class="punto" cx="${x(p)}" cy="${y(p.v)}" r="5"/>`).join('')}</svg><div class="globo" hidden></div></div>`
 }
 
+// ── Racha, premios e imagen para compartir ──
+const planDias = () => S.routine.filter(d => d.exs.length).length || 1
+const miRacha = () => L.racha(S.sessions, L.ymd(), planDias())
+const misPremios = () => L.premios(S.sessions, L.ymd(), planDias())
+const plural = (n, uno, dos) => `${n} ${n === 1 ? uno : dos}`
+const HEX = { rojo: '#C8242F', azul: '#0A4DA3', amarillo: '#F2B705', verde: '#1E8A4C', blanco: '#FAFBFC' }
+const claro = c => c === 'amarillo' || c === 'blanco'
+// Un disco visto de frente: es la medalla de cada premio
+function discoSvg(p) {
+  const t = p.listo ? (claro(p.color) ? '#14212E' : '#fff') : 'currentColor'
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${p.listo
+    ? `<circle cx="50" cy="50" r="48" fill="${HEX[p.color]}" stroke="#14212E" stroke-opacity=".35"/><circle cx="50" cy="50" r="38" fill="none" stroke="${t}" stroke-opacity=".45" stroke-width="2"/>`
+    : '<circle cx="50" cy="50" r="47" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 4"/>'}
+    <text x="50" y="${p.cifra.length > 3 ? 60 : 63}" text-anchor="middle" fill="${t}" style="font:800 ${p.cifra.length > 3 ? 30 : 40}px var(--num)">${p.cifra}</text></svg>`
+}
+function lineaRacha() {
+  if (!S.sessions.length) return ''
+  const r = miRacha(), n = misPremios().filter(p => p.listo).length
+  return `<button class="racha" data-a="tab" data-v="premios"><span class="cifra">${r.dias}</span><span><b>${r.dias === 1 ? 'entrenamiento de racha' : 'entrenamientos de racha'}</b><span class="tenue chico">${avisoRacha(r)}</span></span><span class="link">${plural(n, 'premio', 'premios')}</span></button>`
+}
+const avisoRacha = r => !r.dias ? 'Entrena hoy y empieza una nueva.' : r.faltan ? `Entrena ${plural(r.faltan, 'vez', 'veces')} más hasta el domingo para mantenerla.` : 'Esta semana ya está a salvo.'
+function vPremios() {
+  const r = miRacha(), ps = misPremios(), ok = ps.filter(p => p.listo), no = ps.filter(p => !p.listo)
+  const medalla = p => `<li>${p.listo ? `<button data-a="compartir" data-v="${p.id}" aria-label="Compartir ${p.name}">${discoSvg(p)}<b>${p.name}</b></button>` : `<div class="tenue">${discoSvg(p)}<b>${p.name}</b><span class="chico">${L.num(p.valor, 0)} de ${L.num(p.meta)}${p.tipo === 'kilos' ? ' kg' : ''}</span></div>`}</li>`
+  return `<button class="link" data-a="tab" data-v="hoy">Volver a hoy</button><h1>Racha</h1>
+    <div class="cifras"><div><div class="cifra" style="font-size:112px">${r.dias}</div><span>${r.dias === 1 ? 'entrenamiento seguido' : 'entrenamientos seguidos'}</span></div>${r.mejor > r.dias ? `<div style="align-self:end"><div class="cifra">${r.mejor}</div><span>tu mejor racha</span></div>` : ''}</div>
+    <p>${avisoRacha(r)}</p><p class="tenue chico">Los días de descanso no la cortan y puedes faltar una vez por semana.</p>
+    ${r.dias ? '<button class="btn pri ancho" data-a="compartir" data-v="racha">Compartir racha</button>' : ''}
+    <h2>Premios</h2>${ok.length ? `<p class="tenue chico">Toca uno para compartirlo.</p><ul class="medallas">${ok.map(medalla).join('')}</ul>` : '<p class="tenue">Termina tu primer entrenamiento para ganar el primero.</p>'}
+    <h2>Por ganar</h2><ul class="medallas">${no.map(medalla).join('')}</ul>`
+}
+// Imagen vertical 1080 × 1920 (historia). Deja libres los bordes que tapa Instagram. Nunca incluye el peso corporal.
+async function imagen(que) {
+  await document.fonts.load('800 100px Numeros').catch(() => {})
+  const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 }), x = c.getContext('2d')
+  const r = miRacha(), p = misPremios().find(q => q.id === que), s = que.startsWith('sesion:') && S.sessions.find(q => `sesion:${q.id}` === que)
+  const color = p ? p.color : s ? COLOR_DIA[s.dow] : 'rojo'
+  const cifra = p ? p.cifra : s ? String(Math.max(1, Math.round((s.end - s.start) / 6e4))) : String(r.dias)
+  const titulo = p ? p.name : s ? s.name : r.dias === 1 ? 'Entrenamiento de racha' : 'Entrenamientos de racha'
+  const bajo = p ? 'Premio ganado' : s ? `${plural(s.exs.reduce((n, e) => n + L.hechas(e).length, 0), 'serie', 'series')}, ${L.num(L.volumen(s), 0)} kg movidos` : 'Sin cortar la racha'
+  const letra = (t, y, px, col, max = 900, fam = "Numeros, 'Arial Narrow', sans-serif", peso = 800) => {
+    x.textAlign = 'center'; x.fillStyle = col
+    do { x.font = `${peso} ${px}px ${fam}`; px -= 4 } while (x.measureText(t).width > max && px > 30)
+    x.fillText(t, 540, y)
+  }
+  const circ = (rad, fill, stroke, w) => { x.beginPath(); x.arc(540, 760, rad, 0, 7); if (fill) { x.fillStyle = fill; x.fill() } if (stroke) { x.strokeStyle = stroke; x.lineWidth = w; x.stroke() } }
+  // El fondo cambia si el disco es del mismo azul
+  x.fillStyle = color === 'azul' ? '#14212E' : '#0A4DA3'; x.fillRect(0, 0, 1080, 1920)
+  const tinta = claro(color) ? '#14212E' : '#FFFFFF'
+  x.fillStyle = '#8C99A5'; x.fillRect(0, 742, 1080, 36)
+  circ(440, HEX[color], 'rgba(0,0,0,.25)', 6); circ(370, null, claro(color) ? 'rgba(20,33,46,.4)' : 'rgba(255,255,255,.45)', 8)
+  x.textBaseline = 'middle'; letra(cifra, s ? 730 : 790, 460, tinta, 620)
+  if (s) letra(cifra === '1' ? 'minuto' : 'minutos', 985, 90, tinta, 500)
+  x.textBaseline = 'alphabetic'; letra(titulo, 1370, 130, '#FFFFFF'); letra(bajo, 1445, 46, 'rgba(255,255,255,.85)', 900, 'system-ui, sans-serif', 500)
+  if (S.usuario) letra(Nombre(S.usuario), 1540, 46, '#FFFFFF', 900, 'system-ui, sans-serif', 700)
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'))
+  return new File([blob], 'mi-rutina.png', { type: 'image/png' })
+}
+let foto4ig = null
+
 // ── Textos de series ──
 const rango = e => `${e.sets.length ?? e.sets} × ${e.min === e.max ? e.min : `${e.min} a ${e.max}`}${e.unit === 'seg' ? ' s' : ''}`
 const serieTxt = (e, s) => e.kind === 'corporal' ? `${s.r}${e.unit === 'seg' ? ' s' : ' reps'}` : `${s.w == null ? '–' : L.num(s.w)} kg × ${s.r}`
@@ -180,10 +240,10 @@ function vHoy() {
   const tira = `<div class="dias">${SEMANA.map(n => `<button data-a="dia" data-v="${n}" aria-pressed="${n === ui.dow}" aria-label="${DIAS[n]}${ok.has(n) ? ', hecho' : ''}" class="${n === hoy ? 'hoy' : ''} ${diaDe(n)?.exs.length ? '' : 'descanso'}">${DIAS[n].slice(0, 2)}${ok.has(n) ? '<i>✓</i>' : ''}</button>`).join('')}</div>`
   if (!d?.exs.length) {
     const sig = [1, 2, 3, 4, 5, 6, 7].map(i => diaDe((ui.dow + i) % 7)).find(x => x?.exs.length)
-    return `${tira}<h1>Descanso</h1>${barraSemana()}<p style="margin-top:20px">El músculo crece mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
+    return `${tira}<h1>Descanso</h1>${barraSemana()}${lineaRacha()}<p style="margin-top:20px">El músculo crece mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
       ${sig ? `<button class="btn ancho" data-a="dia" data-v="${sig.dow}">Ver ${DIAS[sig.dow].toLowerCase()}: ${esc(sig.name.toLowerCase())}</button>` : ''}${instalar()}`
   }
-  return `${tira}<h1>${esc(d.name)}</h1>${barraSemana()}
+  return `${tira}<h1>${esc(d.name)}</h1>${barraSemana()}${lineaRacha()}
     <button class="btn ${ok.has(d.dow) ? '' : 'pri'} grande ancho" data-a="empezar">${ok.has(d.dow) ? 'Repetir' : 'Empezar'} entrenamiento</button>
     <ul class="lista">${d.exs.map(e => {
       const u = L.ultimaVez(S.sessions, e.id, d.dow), p = L.planificar(e, u)
@@ -283,12 +343,12 @@ function vRutina() {
     <p class="tenue chico" style="margin-top:24px">Consulta a un médico antes de empezar si tienes alguna enfermedad o lesión, o si has bajado de peso sin buscarlo.</p>`
 }
 
-const VISTAS = { hoy: ['Hoy', vHoy], progreso: ['Progreso', vProgreso], comida: ['Comida', vComida], rutina: ['Rutina', vRutina] }
+const VISTAS = { hoy: ['Hoy', vHoy], premios: ['Premios', vPremios], progreso: ['Progreso', vProgreso], comida: ['Comida', vComida], rutina: ['Rutina', vRutina] }
 function pintar() {
   const f = document.activeElement?.dataset?.a ? `[data-a="${document.activeElement.dataset.a}"][data-v="${document.activeElement.dataset.v ?? ''}"]${document.activeElement.dataset.k ? `[data-k="${document.activeElement.dataset.k}"]` : ''}` : null
   if (ui.tab === 'comida' && !conPlan()) ui.tab = 'hoy'
   $('#app').innerHTML = VISTAS[ui.tab][1]()
-  $('#tabs').innerHTML = Object.entries(VISTAS).filter(([k]) => k !== 'comida' || conPlan()).map(([k, [n]]) => `<button data-a="tab" data-v="${k}" ${k === ui.tab ? 'aria-current="page"' : ''}>${n}</button>`).join('')
+  $('#tabs').innerHTML = Object.entries(VISTAS).filter(([k]) => k !== 'premios' && (k !== 'comida' || conPlan())).map(([k, [n]]) => `<button data-a="tab" data-v="${k}" ${k === (ui.tab === 'premios' ? 'hoy' : ui.tab) ? 'aria-current="page"' : ''}>${n}</button>`).join('')
   if (f) document.querySelector(f)?.focus({ preventScroll: true })
   pintarCrono(); tic()
 }
@@ -390,13 +450,16 @@ function terminar() {
   // Si se olvidó cerrar la sesión, cuenta hasta la última serie
   a.end = Date.now() - ult > 18e5 ? ult : Date.now()
   a.exs = a.exs.filter(e => L.hechas(e).length)
-  const rec = L.records(a, S.sessions)
+  const rec = L.records(a, S.sessions), tenia = new Set(misPremios().filter(p => p.listo).map(p => p.id))
   S.sessions.push(a); S.active = null; S.timer = null
   ui.nuevo = a.dow; ui.dow = a.dow; ui.tab = 'hoy'; ui.ej = null
   guardar(); pantalla(); pintar(); scrollTo(0, 0)
   const viejo = !nube.token && Date.now() - (S.backup || S.created) > 12096e5
-  dialogo(`<h1 style="font-size:52px">Listo</h1><div class="cifras"><div><div class="cifra">${Math.max(1, Math.round((a.end - a.start) / 6e4))} min</div><span>duración</span></div><div><div class="cifra">${L.num(L.volumen(a), 0)} kg</div><span>movidos en total</span></div></div>
+  const nuevos = misPremios().filter(p => p.listo && !tenia.has(p.id)), r = miRacha()
+  dialogo(`<h1 style="font-size:52px">Listo</h1><div class="cifras"><div><div class="cifra">${Math.max(1, Math.round((a.end - a.start) / 6e4))} min</div><span>duración</span></div><div><div class="cifra">${L.num(L.volumen(a), 0)} kg</div><span>movidos en total</span></div><div><div class="cifra">${r.dias}</div><span>de racha</span></div></div>
+    ${nuevos.length ? `<h3>${nuevos.length === 1 ? 'Ganaste un premio' : `Ganaste ${nuevos.length} premios`}</h3><ul class="medallas">${nuevos.map(p => `<li><button data-a="compartir" data-v="${p.id}" aria-label="Compartir ${p.name}">${discoSvg(p)}<b>${p.name}</b></button></li>`).join('')}</ul>` : ''}
     ${rec.length ? `<h3>${rec.length === 1 ? 'Nuevo récord' : 'Nuevos récords'}</h3><ul class="lista">${rec.map(r => { const u = r.ex.kind !== 'corporal' ? 'kg' : r.ex.unit === 'seg' ? 's' : 'reps'; return `<li class="item"><b>${esc(r.ex.name)}</b><span class="sube">${L.num(r.antes)} a ${L.num(r.v)} ${u}</span></li>` }).join('')}</ul>` : ''}
+    <button class="btn ancho" data-a="compartir" data-v="sesion:${a.id}">Compartir entrenamiento</button>
     ${viejo ? '<p>Hace más de 2 semanas que no respaldas tus datos.</p><button class="btn ancho" data-a="exportar">Exportar respaldo</button>' : ''}<button class="btn pri ancho" data-a="cerrar">Cerrar</button>`)
 }
 
@@ -450,7 +513,7 @@ const A = {
   editdia(v) { ui.editDia = +v; pintar() },
   empezar() {
     const d = diaDe(ui.dow)
-    S.active = { id: String(Date.now()), date: L.ymd(), dow: d.dow, name: d.name, start: Date.now(), end: null,
+    S.active = { id: String(Date.now()), date: L.ymd(), dow: d.dow, name: d.name, plan: planDias(), start: Date.now(), end: null,
       exs: d.exs.map(e => ({ ...e, ...L.planificar(e, L.ultimaVez(S.sessions, e.id, d.dow)) })) }
     navigator.storage?.persist?.()
     abrirEj(0); guardar(); pantalla(); pintar(); scrollTo(0, 0)
@@ -498,6 +561,20 @@ const A = {
   orden(v, k) { const l = diaDe(ui.editDia).exs, i = +v, j = i + +k; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; cambioCfg(); guardar(); pintar(); editor(j) },
   quitar(v) { diaDe(ui.editDia).exs.splice(+v, 1); cambioCfg(); guardar(); $('#dlg').close(); pintar(); avisar('Ejercicio quitado. Su historial se conserva.') },
   exportar, importar() { $('#archivo').click() },
+  async compartir(v) {
+    foto4ig = await imagen(v)
+    const url = URL.createObjectURL(foto4ig)
+    dialogo(`<h3>Compartir</h3><img class="previa" src="${url}" alt="Imagen que se compartirá"><button class="btn pri ancho" data-a="enviar">${navigator.canShare?.({ files: [foto4ig] }) ? 'Compartir imagen' : 'Descargar imagen'}</button><p class="tenue chico" style="margin-top:8px">En el celular elige Instagram y luego Historia.</p><button class="btn ancho" data-a="cerrar">Cerrar</button>`)
+    $('.previa').onload = () => URL.revokeObjectURL(url)
+  },
+  // La imagen ya está lista: el navegador solo deja compartir justo después del toque
+  async enviar() {
+    if (navigator.canShare?.({ files: [foto4ig] })) {
+      try { return await navigator.share({ files: [foto4ig] }) } catch (e) { if (e.name === 'AbortError') return }
+    }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(foto4ig), download: foto4ig.name }); a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1e4); avisar('Imagen descargada. Súbela desde Instagram.')
+  },
   sync() { avisar('Sincronizando…'); sincronizar().then(() => avisar(nube.estado || 'Datos al día.')) },
   desconectar() { confirmar('¿Salir de esta cuenta?', 'Tus datos quedan guardados. Para volver, o para que entre otra persona, se escribe la clave.', 'Salir', () => { nube.token = ''; nube.visto = null; persistir(); pintar() }) },
   cerrar() { $('#dlg').close() },
@@ -626,4 +703,4 @@ try {
   console.error(e)
   $('#app').innerHTML = '<h1>No se pudo abrir</h1><p style="margin-top:16px">El navegador no deja guardar datos. Sal del modo privado y vuelve a abrir la app.</p>'
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=5', { scope: '/gym/' }).catch(() => {})
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=6', { scope: '/gym/' }).catch(() => {})

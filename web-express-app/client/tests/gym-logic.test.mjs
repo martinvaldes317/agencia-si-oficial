@@ -75,3 +75,24 @@ test('fusionar: gana la configuración y las comidas más recientes; el peso de 
   assert.equal(r.barKg, 15); assert.deepEqual(r.meals, { d: [], e: ['z'] }); assert.deepEqual(r.body.map(x => x.kg), [57])
   assert.equal(igual(est({ body: [{ d: 'x', kg: 55, ejemplo: true }] }), est({})).body.length, 1)
 })
+
+const dias = (...ds) => ds.map((d, i) => ({ id: String(i), date: d, start: +L.fecha(d) + i, end: 1, exs: [], plan: 5 }))
+test('racha: respeta descansos, permite una falta por semana y se corta con dos', () => {
+  const s1 = ['2026-12-31', '2027-01-02'], s2 = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08']
+  const r = (h, ...d) => L.racha(dias(...d), h, 5)
+  assert.deepEqual(r('2027-01-02'), { dias: 0, mejor: 0, faltan: 0, completas: 0 })
+  assert.equal(r('2027-01-02', ...s1).dias, 2) // primera semana a medias, cruzando el año
+  assert.equal(r('2027-01-04', ...s1).faltan, 4)
+  assert.equal(r('2027-01-13', ...s1, ...s2).dias, 6)
+  const rota = r('2027-01-13', ...s1, ...s2.slice(0, 3))
+  assert.equal(rota.dias, 0); assert.equal(rota.mejor, 5)
+  assert.equal(r('2027-01-20', ...s1, ...s2).dias, 0) // una semana entera sin entrenar
+  assert.equal(r('2027-01-10', ...s2, '2027-01-08', '2027-01-09').completas, 1) // dos el mismo día cuentan una vez
+})
+test('premios: récords, kilos y avance', () => {
+  const s = [ses('2026-12-21', [[40, 8]]), ses('2026-12-28', [[42.5, 8]])].map((x, i) => ({ ...x, id: String(i) }))
+  const p = Object.fromEntries(L.premios(s, '2026-12-28', 5).map(x => [x.id, x]))
+  assert.ok(p['entrenos-1'].listo); assert.ok(p['records-1'].listo); assert.equal(p['records-10'].valor, 1)
+  assert.equal(p['kilos-10000'].valor, 660); assert.equal(p['racha-5'].listo, false)
+  assert.equal(L.premios([], '2026-12-28', 5).some(x => x.listo), false)
+})

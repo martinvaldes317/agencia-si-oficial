@@ -1,7 +1,7 @@
 // Al cambiar cualquier archivo de /gym, sube VERSION aquí y los ?v= de
 // index.html y app.js (y este ARCHIVOS), para que los celulares y el CDN lo reciban.
-const VERSION = 'gym-5'
-const ARCHIVOS = ['./', 'style.css?v=3', 'app.js?v=5', 'logic.js?v=2', 'numeros.woff2', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png']
+const VERSION = 'gym-6'
+const ARCHIVOS = ['./', 'style.css?v=4', 'app.js?v=6', 'logic.js?v=3', 'numeros.woff2', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png']
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION)

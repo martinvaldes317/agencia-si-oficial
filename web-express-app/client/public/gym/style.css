@@ -113,3 +113,11 @@ dialog::backdrop { background: rgb(10 18 26 / .6) }
 @media (max-width: 350px) { .ajuste input { font-size: 58px } #crono .cifra { font-size: 54px } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
 .dias i { display: inline-block; margin-left: 3px; font-style: normal; color: var(--verde) } .dias [aria-pressed=true] i { color: inherit }
+
+/* Racha y premios */
+.racha { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 10px 0; border-top: 1px solid var(--linea); text-align: left }
+.racha .cifra { font-size: 60px } .racha b { display: block; line-height: 1.25 } .racha .link { margin-left: auto; flex: none }
+.medallas { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 12px; text-align: center }
+.medallas button, .medallas div { width: 100%; padding: 0 } .medallas svg { display: block; width: 84%; margin: 0 auto 8px }
+.medallas b { display: block; font-size: 14px; line-height: 1.25; font-weight: 600 }
+.previa { display: block; height: min(52dvh, 480px); aspect-ratio: 9 / 16; margin: 12px auto; border-radius: 10px }
