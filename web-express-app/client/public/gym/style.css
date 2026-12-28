@@ -190,3 +190,6 @@ dialog:focus { outline: none }
 .check input:checked { background: var(--verde); border-color: var(--verde) }
 .check input:checked::after { content: ''; width: 8px; height: 14px; margin-top: -3px; border: solid #04121F; border-width: 0 3px 3px 0; transform: rotate(45deg) }
 .check .chico { line-height: 1.4 }
+.semana { display: flex; align-items: center; gap: 16px; margin: 14px 0 }
+.semana .barra { flex: none; width: 129px; margin: 0 } .semana .hueco { fill: var(--linea); stroke: none }
+.semana .cifra { display: block; font-size: 24px } .semana + .racha { margin-top: 0 }

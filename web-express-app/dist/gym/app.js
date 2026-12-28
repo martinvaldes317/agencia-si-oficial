@@ -121,8 +121,8 @@ let tAviso
 function avisar(t) { $('#aviso').textContent = t; clearTimeout(tAviso); tAviso = setTimeout(() => { $('#aviso').textContent = '' }, 4000) }
 
 // ── Dibujos ──
-function barraSvg(porLado, titulo) {
-  const W = 340, cy = 50
+function barraSvg(porLado, titulo, W = 340) {
+  const cy = 50
   let x = 92, izq = '', der = ''
   for (const p of porLado) {
     x -= p.w + (p.aire || 2)
@@ -140,9 +140,9 @@ function barraSemana() {
   const ok = hechasSemana(), dias = S.routine.filter(d => d.exs.length)
   const n = dias.filter(d => ok.has(d.dow)).length
   const svg = barraSvg(dias.map((d, i) => ({ w: 11, aire: 5, h: 92 - i * 8, c: COLOR_DIA[d.dow], vacio: !ok.has(d.dow), nuevo: ui.nuevo === d.dow })),
-    `${n} de ${dias.length} entrenamientos esta semana`)
+    `${n} de ${dias.length} entrenamientos esta semana`, 230)
   ui.nuevo = null
-  return `${svg}<p class="tenue chico">${n === 0 ? 'Cada entrenamiento de la semana suma un disco.' : n >= dias.length ? 'Semana completa. Barra cargada.' : `Llevas ${n} de ${dias.length} entrenamientos esta semana.`}</p>`
+  return `<div class="semana">${svg}<p><b class="cifra">${n} de ${dias.length}</b><span class="tenue chico">${n >= dias.length ? 'Semana completa' : 'entrenamientos esta semana'}</span></p></div>`
 }
 const DISCO = { 25: ['rojo', 92, 14], 20: ['azul', 92, 12], 15: ['amarillo', 80, 11], 10: ['verde', 66, 10], 5: ['blanco', 50, 8], 2.5: ['rojo', 40, 7], 1.25: ['blanco', 32, 6] }
 function barraPeso(w) {
@@ -850,6 +850,6 @@ if (sw && (location.protocol === 'https:' || location.hostname === 'localhost'))
   let habia = !!sw.controller, lista = false
   const aplicar = () => { if (lista && !$('#dlg').open && !document.activeElement?.matches('input, select')) location.reload() }
   sw.addEventListener('controllerchange', () => { if (habia) { lista = true; aplicar() } habia = true })
-  const reg = sw.register('/gym/sw.js?v=12', { scope: '/gym/' }).catch(() => null)
+  const reg = sw.register('/gym/sw.js?v=13', { scope: '/gym/' }).catch(() => null)
   document.addEventListener('visibilitychange', () => { if (lista) aplicar(); else if (!document.hidden) reg.then(r => r?.update()).catch(() => {}) })
 }
