@@ -125,7 +125,7 @@ function barraSvg(porLado, titulo) {
   const W = 340, cy = 50
   let x = 92, izq = '', der = ''
   for (const p of porLado) {
-    x -= p.w + 2
+    x -= p.w + (p.aire || 2)
     const c = `y="${cy - p.h / 2}" width="${p.w}" height="${p.h}" rx="3" class="${p.vacio ? 'hueco' : 'disco'}${p.nuevo ? ' nuevo' : ''}"`
     const f = p.vacio ? '' : `fill:var(--d-${p.c});color:var(--d-${p.c});`
     izq += `<rect x="${x}" ${c} style="${f}--desde:-60px"/>`
@@ -139,10 +139,10 @@ function barraSvg(porLado, titulo) {
 function barraSemana() {
   const ok = hechasSemana(), dias = S.routine.filter(d => d.exs.length)
   const n = dias.filter(d => ok.has(d.dow)).length
-  const svg = barraSvg(dias.map((d, i) => ({ w: 12, h: 92 - i * 8, c: COLOR_DIA[d.dow], vacio: !ok.has(d.dow), nuevo: ui.nuevo === d.dow })),
+  const svg = barraSvg(dias.map((d, i) => ({ w: 11, aire: 5, h: 92 - i * 8, c: COLOR_DIA[d.dow], vacio: !ok.has(d.dow), nuevo: ui.nuevo === d.dow })),
     `${n} de ${dias.length} entrenamientos esta semana`)
   ui.nuevo = null
-  return `${svg}<p class="tenue chico">${n === 0 ? 'Barra vacía. Cada entrenamiento de la semana carga un disco.' : n >= dias.length ? 'Semana completa. Barra cargada.' : `Llevas ${n} de ${dias.length} entrenamientos esta semana.`}</p>`
+  return `${svg}<p class="tenue chico">${n === 0 ? 'Cada entrenamiento de la semana suma un disco.' : n >= dias.length ? 'Semana completa. Barra cargada.' : `Llevas ${n} de ${dias.length} entrenamientos esta semana.`}</p>`
 }
 const DISCO = { 25: ['rojo', 92, 14], 20: ['azul', 92, 12], 15: ['amarillo', 80, 11], 10: ['verde', 66, 10], 5: ['blanco', 50, 8], 2.5: ['rojo', 40, 7], 1.25: ['blanco', 32, 6] }
 function barraPeso(w) {
@@ -263,8 +263,8 @@ function ultimaTxt(u) {
 
 const mini = e => { const g = L.guia(e.name); return g ? `<img class="mini" src="${g.fotos.at(-1)}" alt="" loading="lazy" width="64" height="48">` : '' }
 
-// ── Primera vez ──
-const nuevo = () => !S.usuario && !S.sinClave && !S.sessions.length && !S.active
+// ── Entrada: sin sesión iniciada solo se ve esta pantalla ──
+const nuevo = () => !nube.token && !S.sinClave
 const vBienvenida = () => `<div class="hola"><h1>Mi rutina</h1>${barraSvg(['rojo', 'azul', 'amarillo', 'verde'].map((c, i) => ({ w: 13, h: 92 - i * 12, c, nuevo: true })), 'Barra con discos')}
     <p>Escribe tu clave para ver tus datos.</p>
     <form data-f="clave"><label class="campo">Tu clave<input name="clave" type="password" autocomplete="current-password" autocapitalize="none" required></label><button class="btn pri grande ancho">Entrar</button></form>
@@ -274,7 +274,7 @@ const cabecera = t => `<div class="cab"><h1>${esc(t)}</h1><button class="yo" dat
 // ── Sueño ──
 function lineaSueno() {
   const s = S.sueno.find(x => x.d === L.ymd()), p = L.promedioSueno(S.sueno, L.ymd())
-  const abajo = s && s.min < 360 ? 'Dormiste poco. Si hoy te cuesta, mantén el peso en vez de subirlo.' : p ? `Promedio de la semana: ${L.horas(p.min)}.` : 'Dormir 7 a 9 horas ayuda a ganar músculo.'
+  const abajo = s && s.min < 360 ? 'Dormiste poco. Si hoy te cuesta, mantén el peso en vez de subirlo.' : p ? `Promedio de la semana: ${L.horas(p.min)}.` : 'Lo ideal es de 7 a 9 horas.'
   return `<button class="racha sueno" data-a="sueno" data-v="${L.ymd()}">${ICONO.luna}<span><b>${s ? `Dormiste ${L.horas(s.min)}` : '¿Cuánto dormiste anoche?'}</b><span class="tenue chico">${abajo}</span></span><span class="link">${s ? 'Cambiar' : 'Anotar'}</span></button>`
 }
 const CALIDAD = { 1: 'Mal', 2: 'Regular', 3: 'Bien' }
@@ -298,7 +298,6 @@ function vSueno() {
 // ── Pantalla: Hoy ──
 function vHoy() {
   if (S.active) return vSesion()
-  if (nuevo()) return vBienvenida()
   const hoy = new Date().getDay(), d = diaDe(ui.dow), ok = hechasSemana()
   const tira = `<div class="dias">${SEMANA.map(n => `<button data-a="dia" data-v="${n}" aria-pressed="${n === ui.dow}" aria-label="${DIAS[n]}${ok.has(n) ? ', hecho' : ''}" class="${n === hoy ? 'hoy' : ''} ${diaDe(n)?.exs.length ? '' : 'descanso'}">${DIAS[n].slice(0, 2)}${ok.has(n) ? '<i>✓</i>' : ''}</button>`).join('')}</div>`
   if (!d?.exs.length) {
@@ -337,7 +336,8 @@ function vEjercicio(e, primero) {
     <p class="chico tenue">${rango(e)}. ${u ? `La última vez: ${esc(ultimaTxt(u))}` : 'Primera vez: elige un peso que te deje 1 a 3 repeticiones de sobra.'}</p>
     ${e.sube ? `<p class="chico sube">↑ Completaste el máximo la última vez: ${e.kind === 'asistido' ? 'te toca menos ayuda' : e.kind === 'corporal' ? 'te toca un poco más' : 'te toca subir de peso'}.</p>` : ''}
     ${primero ? '<button class="btn ancho" data-a="calentar">Calentar 8 min</button>' : ''}
-    <div class="series">${e.sets.map((x, n) => `<button data-a="serie" data-v="${n}" class="${x.done ? 'ok' : ''}" aria-current="${n === j}" aria-label="Serie ${n + 1}, ${serieTxt(e, x)}${x.done ? ', hecha' : ''}">${x.done ? '✓ ' : ''}${serieTxt(e, x)}</button>`).join('')}${e.sets.length > 1 && !e.sets.at(-1).done ? '<button data-a="menosserie" aria-label="Quitar la última serie">−</button>' : ''}<button data-a="otraserie" aria-label="Agregar una serie">+</button></div>
+    <div class="fila entre cuantas"><span class="chico tenue">Series</span><span class="fila">${e.sets.length > 1 && !e.sets.at(-1).done ? '<button data-a="menosserie" aria-label="Quitar la última serie">−</button>' : ''}<button data-a="otraserie" aria-label="Agregar una serie">+</button></span></div>
+    <div class="series">${e.sets.map((x, n) => `<button data-a="serie" data-v="${n}" class="${x.done ? 'ok' : ''}" aria-current="${n === j}" aria-label="Serie ${n + 1}, ${serieTxt(e, x)}${x.done ? ', hecha' : ''}">${x.done ? '✓ ' : ''}${serieTxt(e, x)}</button>`).join('')}</div>
     <div class="ajustes ${e.kind === 'corporal' ? 'uno' : ''}">${e.kind === 'corporal' ? '' : ajuste('w', PESO_DE[e.kind], s.w, e.step)}${ajuste('r', seg ? 'segundos' : 'repeticiones', s.r, seg ? 5 : 1)}</div>
     ${e.kind === 'barra' ? `<div id="discos">${barraPeso(s.w)}</div>` : ''}
     <div class="fila entre descanso"><button class="link" data-a="descansar">Descansar ahora</button>
@@ -415,9 +415,9 @@ const VISTAS = { hoy: ['Hoy', vHoy], premios: ['', vPremios], ajustes: ['', vAju
 function pintar() {
   const f = document.activeElement?.dataset?.a ? `[data-a="${document.activeElement.dataset.a}"][data-v="${document.activeElement.dataset.v ?? ''}"]${document.activeElement.dataset.k ? `[data-k="${document.activeElement.dataset.k}"]` : ''}` : null
   if (ui.tab === 'comida' && !conPlan()) ui.tab = 'hoy'
-  $('#app').innerHTML = VISTAS[ui.tab][1]()
+  $('#app').innerHTML = nuevo() ? vBienvenida() : VISTAS[ui.tab][1]()
   $('#tabs').innerHTML = Object.entries(VISTAS).filter(([k, [n]]) => n && (k !== 'comida' || conPlan())).map(([k, [n]]) => `<button data-a="tab" data-v="${k}" ${k === (VISTAS[ui.tab][0] ? ui.tab : 'hoy') ? 'aria-current="page"' : ''}>${ICONO[k]}${n}</button>`).join('')
-  $('#tabs').hidden = ui.tab === 'hoy' && nuevo()
+  $('#tabs').hidden = nuevo()
   const t = $('.tira'), ta = $('.tira [aria-current=true]')
   if (ta) t.scrollLeft = ta.offsetLeft - (t.clientWidth - ta.offsetWidth) / 2
   if (f) document.querySelector(f)?.focus({ preventScroll: true })
@@ -433,6 +433,7 @@ function parar() { S.timer = null; guardar(); pintarCrono() }
 // Zona fija sobre el menú: siempre muestra lo siguiente que toca hacer
 function pintarCrono() {
   const t = S.timer, c = $('#crono'), a = S.active, corre = t && !t.sonado
+  if (nuevo()) { c.hidden = true; c.innerHTML = ''; return }
   c.className = corre ? '' : t ? 'accion fin' : 'accion'
   if (corre) {
     const botones = t.kind === 'plancha' ? '<button data-a="soltar">Parar</button>'
@@ -449,7 +450,7 @@ function pintarCrono() {
     const e = a.exs[ui.ej], j = Math.min(ui.serie, e.sets.length - 1), s = e.sets[j]
     h = s.done ? `<button class="btn grande" data-a="lista">Desmarcar serie ${j + 1}</button>`
       : e.unit === 'seg' ? `${btn('aguantar', `Cronometrar ${s.r} s`)}<button class="btn grande" data-a="lista" style="flex:0 0 auto">Ya la hice</button>` : btn('lista', `Serie ${j + 1} lista`)
-  } else if (ui.tab === 'hoy' && !nuevo() && d?.exs.length && !hechasSemana().has(ui.dow)) h = btn('empezar', 'Empezar entrenamiento')
+  } else if (ui.tab === 'hoy' && d?.exs.length && !hechasSemana().has(ui.dow)) h = btn('empezar', 'Empezar entrenamiento')
   c.hidden = !h
   c.innerHTML = `${t ? '<p id="cl"></p>' : ''}<div class="dentro">${h}</div>`
 }
@@ -555,7 +556,7 @@ async function entrar({ token, usuario }) {
     ui.ej = null; ui.graf = null; ui.editDia = null
     if (S.active) abrirEj(pendiente())
   }
-  S.usuario = usuario
+  S.usuario = usuario; S.sinClave = false; ui.tab = 'hoy'
   if (!conPlan()) S.body = S.body.filter(b => !b.ejemplo)
   nube.token = token; nube.estado = ''; nube.visto = null; nube.cuando = null
   persistir(); pantalla(); pintar(); await sincronizar(); pintar()
@@ -563,7 +564,7 @@ async function entrar({ token, usuario }) {
 }
 
 // ── Diálogos ──
-function dialogo(html) { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0 }
+function dialogo(html) { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); if (!d.querySelector('[autofocus]')) d.focus(); d.scrollTop = 0 }
 let alConfirmar
 function confirmar(titulo, texto, boton, fn) {
   alConfirmar = fn
@@ -843,4 +844,12 @@ try {
   console.error(e)
   $('#app').innerHTML = '<h1>No se pudo abrir</h1><p style="margin-top:16px">El navegador no deja guardar datos. Sal del modo privado y vuelve a abrir la app.</p>'
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=11', { scope: '/gym/' }).catch(() => {})
+// Versión nueva: se aplica sola al bajar, sin interrumpir lo que se esté escribiendo
+const sw = navigator.serviceWorker
+if (sw && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  let habia = !!sw.controller, lista = false
+  const aplicar = () => { if (lista && !$('#dlg').open && !document.activeElement?.matches('input, select')) location.reload() }
+  sw.addEventListener('controllerchange', () => { if (habia) { lista = true; aplicar() } habia = true })
+  const reg = sw.register('/gym/sw.js?v=12', { scope: '/gym/' }).catch(() => null)
+  document.addEventListener('visibilitychange', () => { if (lista) aplicar(); else if (!document.hidden) reg.then(r => r?.update()).catch(() => {}) })
+}
