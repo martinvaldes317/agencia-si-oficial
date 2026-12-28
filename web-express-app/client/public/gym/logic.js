@@ -1,0 +1,176 @@
+// Lógica pura de la app (sin DOM). Tests: client/tests/gym-logic.test.mjs
+export const DISCOS = [25, 20, 15, 10, 5, 2.5, 1.25]
+
+const ej = (id, name, sets, min, max, kind = 'maquina', extra = {}) =>
+  ({ id, name, sets, min, max, kind, unit: 'reps', rest: 75, step: 2.5, ...extra })
+const PRIMERO = { rest: 150 }
+
+export function rutinaInicial() {
+  return [
+    { dow: 1, name: 'Torso', exs: [
+      ej('press-banca', 'Press banca', 4, 6, 8, 'barra', PRIMERO),
+      ej('remo-barra', 'Remo con barra', 4, 6, 8, 'barra'),
+      ej('press-militar', 'Press militar', 3, 8, 10, 'barra'),
+      ej('jalon', 'Jalón al pecho', 3, 10, 10),
+      ej('curl-biceps', 'Curl bíceps', 2, 12, 12, 'mancuerna'),
+      ej('triceps-polea', 'Tríceps en polea', 2, 12, 12)] },
+    { dow: 2, name: 'Piernas', exs: [
+      ej('sentadilla', 'Sentadilla', 4, 6, 8, 'barra', PRIMERO),
+      ej('pm-rumano', 'Peso muerto rumano', 3, 8, 10, 'barra'),
+      ej('prensa', 'Prensa', 3, 10, 12),
+      ej('curl-femoral', 'Curl femoral', 3, 10, 12),
+      ej('gemelos', 'Gemelos', 4, 12, 15),
+      ej('plancha', 'Plancha', 3, 40, 40, 'corporal', { unit: 'seg' })] },
+    { dow: 4, name: 'Empuje', exs: [
+      ej('press-inclinado', 'Press inclinado con mancuernas', 4, 8, 10, 'mancuerna', PRIMERO),
+      ej('press-militar', 'Press militar', 3, 8, 10, 'barra'),
+      ej('fondos', 'Fondos asistidos', 3, 8, 12, 'asistido'),
+      ej('laterales', 'Elevaciones laterales', 4, 12, 15, 'mancuerna', { step: 1 }),
+      ej('aperturas', 'Aperturas en máquina', 2, 12, 15),
+      ej('ext-triceps', 'Extensión de tríceps', 3, 12, 12)] },
+    { dow: 5, name: 'Tirón', exs: [
+      ej('jalon', 'Jalón al pecho', 4, 8, 10, 'maquina', PRIMERO),
+      ej('remo-polea', 'Remo en polea', 3, 8, 10),
+      ej('remo-mancuerna', 'Remo con mancuerna', 3, 10, 10, 'mancuerna'),
+      ej('face-pull', 'Face pull', 3, 15, 15),
+      ej('curl-barra', 'Curl con barra', 3, 10, 10),
+      ej('curl-martillo', 'Curl martillo', 2, 12, 12, 'mancuerna')] },
+    { dow: 6, name: 'Piernas y glúteos', exs: [
+      ej('pm-rumano', 'Peso muerto rumano', 4, 8, 10, 'barra', PRIMERO),
+      ej('prensa', 'Prensa', 4, 10, 12),
+      ej('zancadas', 'Zancadas (por pierna)', 3, 10, 10, 'mancuerna'),
+      ej('hip-thrust', 'Hip thrust', 3, 8, 12, 'barra'),
+      ej('ext-cuadriceps', 'Extensión de cuádriceps', 3, 12, 15),
+      ej('abs-polea', 'Abdominales en polea', 3, 12, 12)] },
+  ]
+}
+
+export const COMIDAS = [
+  { id: 'desayuno', name: 'Desayuno', que: '80 g de avena, 300 ml de leche entera, 1 plátano, 20 g de maní', kcal: 700, prot: 27 },
+  { id: 'media', name: 'Media mañana', que: '1 marraqueta con 2 huevos', kcal: 420, prot: 21 },
+  { id: 'almuerzo', name: 'Almuerzo', que: '250 g de arroz cocido, 130 g de pollo, ensalada con 1 cucharada de aceite, 1 fruta', kcal: 750, prot: 45 },
+  { id: 'entreno', name: 'Antes o después de entrenar', que: '1 yogur (200 g), 2 rebanadas de pan integral con mermelada', kcal: 370, prot: 15 },
+  { id: 'cena', name: 'Cena', que: '300 g de papas, 100 g de carne magra, 1/4 de palta', kcal: 500, prot: 33 },
+]
+export const COMIDA_EXTRA = { id: 'extra', name: 'Extra para subir', que: '30 g de maní y 1 plátano', kcal: 270, prot: 9 }
+
+// ── Fechas (siempre en hora local) ──
+const p2 = n => String(n).padStart(2, '0')
+export const ymd = (d = new Date()) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+export const fecha = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
+export function lunesDe(s) {
+  const d = fecha(s)
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7)
+  return ymd(d)
+}
+export const semanasEntre = (a, b) => Math.round((fecha(b) - fecha(a)) / 6048e5)
+
+export function reloj(seg) {
+  const s = Math.max(0, Math.round(seg)), h = Math.floor(s / 3600)
+  const m = Math.floor(s % 3600 / 60)
+  return h ? `${h}:${p2(m)}:${p2(s % 60)}` : `${m}:${p2(s % 60)}`
+}
+export const num = (n, dec = 2) => n == null ? '' : n.toLocaleString('es-CL', { maximumFractionDigits: dec })
+export function leerNum(t) {
+  const n = parseFloat(String(t).replace(',', '.'))
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+// ── Discos por lado. null si el peso no alcanza ni la barra sola ──
+export function discosPorLado(total, barra = 20) {
+  if (total == null || total < barra) return null
+  let falta = (total - barra) / 2
+  const discos = []
+  for (const d of DISCOS) while (falta >= d - 1e-9) { discos.push(d); falta -= d }
+  return { discos, falta: Math.round(falta * 100) / 100 }
+}
+
+// ── Historial ──
+export const hechas = ex => ex.sets.filter(s => s.done)
+const conEj = (s, id) => s.exs.find(e => e.id === id && hechas(e).length)
+
+// Prefiere el mismo día de la rutina (mismo rango de repeticiones)
+export function ultimaVez(sessions, id, dow) {
+  const con = sessions.filter(s => conEj(s, id)).sort((a, b) => b.start - a.start)
+  const s = con.find(x => x.dow === dow) || con[0]
+  return s ? { date: s.date, ex: conEj(s, id) } : null
+}
+
+export function planificar(def, last) {
+  const n = def.sets
+  const vacio = (w, r) => Array.from({ length: n }, () => ({ w, r, done: false }))
+  if (!last) return { sube: false, sets: vacio(null, def.min) }
+  const h = hechas(last.ex)
+  const completo = h.length >= n && h.every(s => s.r >= def.max)
+  if (def.kind === 'corporal') {
+    const base = Math.min(...h.map(s => s.r))
+    return completo
+      ? { sube: true, sets: vacio(null, base + (def.unit === 'seg' ? 5 : 1)) }
+      : { sube: false, sets: vacio(null, Math.max(base, def.min)) }
+  }
+  if (completo) {
+    const ws = h.map(s => s.w)
+    if (def.kind === 'asistido') {
+      const w = Math.max(...ws)
+      if (w > 0) return { sube: true, sets: vacio(Math.max(0, w - def.step), def.min) }
+    } else return { sube: true, sets: vacio(Math.min(...ws) + def.step, def.min) }
+  }
+  return { sube: false, sets: Array.from({ length: n }, (_, i) => {
+    const s = h[Math.min(i, h.length - 1)]
+    return { w: s.w, r: s.r, done: false }
+  }) }
+}
+
+export const rm1 = (w, r) => r === 1 ? w : w * (1 + r / 30)
+
+// Mejor marca del ejercicio en una sesión: peso, ayuda (menos es mejor), reps o segundos
+export function marca(ex) {
+  const h = hechas(ex)
+  if (!h.length) return null
+  if (ex.kind === 'corporal') return Math.max(...h.map(s => s.r))
+  const ws = h.map(s => s.w)
+  return ex.kind === 'asistido' ? Math.min(...ws) : Math.max(...ws)
+}
+export function serieDe(sessions, id) {
+  return sessions.filter(s => conEj(s, id)).sort((a, b) => a.start - b.start).map(s => {
+    const ex = conEj(s, id), h = hechas(ex)
+    const rms = ['corporal', 'asistido'].includes(ex.kind) ? [] : h.filter(x => x.w > 0 && x.r > 0 && x.r <= 15).map(x => rm1(x.w, x.r))
+    return { date: s.date, v: marca(ex), rm: rms.length ? Math.max(...rms) : null, sets: h, kind: ex.kind, unit: ex.unit }
+  })
+}
+export function records(session, previas) {
+  return session.exs.flatMap(ex => {
+    const v = marca(ex), antes = serieDe(previas, ex.id).map(x => x.v)
+    if (v == null || !antes.length) return []
+    const mejor = ex.kind === 'asistido' ? Math.min(...antes) : Math.max(...antes)
+    return (ex.kind === 'asistido' ? v < mejor : v > mejor) ? [{ ex, v, antes: mejor }] : []
+  })
+}
+// kg movidos; con mancuernas el peso anotado es por mancuerna
+export function volumen(session) {
+  return session.exs.reduce((t, ex) => ['corporal', 'asistido'].includes(ex.kind) ? t :
+    t + hechas(ex).reduce((a, s) => a + s.w * s.r * (ex.kind === 'mancuerna' ? 2 : 1), 0), 0)
+}
+
+// ── Peso corporal ──
+export function promedios(body) {
+  const m = new Map()
+  for (const b of body) { const k = lunesDe(b.d); m.set(k, [...(m.get(k) || []), b.kg]) }
+  return [...m].sort((a, b) => a[0] < b[0] ? -1 : 1)
+    .map(([semana, v]) => ({ semana, n: v.length, kg: v.reduce((a, b) => a + b, 0) / v.length }))
+}
+// Compara la última semana con la más reciente que esté al menos 2 semanas atrás
+export function ritmo(body) {
+  const p = promedios(body), fin = p.at(-1)
+  const ini = p.filter(x => semanasEntre(x.semana, fin.semana) >= 2).at(-1)
+  if (!ini) return null
+  const kg = Math.round((fin.kg - ini.kg) / semanasEntre(ini.semana, fin.semana) * 100) / 100
+  return { kg, estado: kg <= 0 ? 'nada' : kg < 0.15 ? 'lento' : kg <= 0.3 ? 'meta' : 'rapido' }
+}
+
+export function respaldoValido(d) {
+  return !!d && d.v === 1 && Array.isArray(d.routine) && Array.isArray(d.sessions) && Array.isArray(d.body) &&
+    d.routine.every(x => Number.isInteger(x.dow) && Array.isArray(x.exs)) &&
+    d.sessions.every(s => typeof s.date === 'string' && Array.isArray(s.exs) && s.exs.every(e => Array.isArray(e.sets))) &&
+    d.body.every(b => typeof b.d === 'string' && Number.isFinite(b.kg))
+}

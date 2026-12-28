@@ -1,0 +1,59 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as L from '../public/gym/logic.js'
+
+const def = { id: 'a', sets: 2, min: 6, max: 8, kind: 'barra', unit: 'reps', step: 2.5 }
+const ses = (date, sets, o = {}) => ({ date, dow: o.dow ?? 1, start: +L.fecha(date),
+  exs: [{ ...def, ...o, sets: sets.map(([w, r, done = true]) => ({ w, r, done })) }] })
+const plan = (s, d = def) => L.planificar(d, L.ultimaVez(s, 'a', 1))
+
+test('rutina: 5 días de 6 ejercicios, plan de comidas suma 2.740 kcal y 141 g', () => {
+  const r = L.rutinaInicial()
+  assert.deepEqual(r.map(d => d.exs.length), [6, 6, 6, 6, 6])
+  assert.ok(r.every(d => d.exs[0].rest === 150 && d.exs.slice(1).every(e => e.rest === 75)))
+  assert.equal(L.COMIDAS.reduce((a, c) => a + c.kcal, 0), 2740)
+  assert.equal(L.COMIDAS.reduce((a, c) => a + c.prot, 0), 141)
+})
+test('discos por lado', () => {
+  assert.deepEqual(L.discosPorLado(62.5), { discos: [20, 1.25], falta: 0 })
+  assert.deepEqual(L.discosPorLado(20), { discos: [], falta: 0 })
+  assert.equal(L.discosPorLado(15), null)
+  assert.equal(L.discosPorLado(41).falta, 0.5)
+})
+test('sube de peso solo con todas las series al máximo', () => {
+  assert.deepEqual(plan([ses('2026-12-21', [[40, 8], [40, 8]])]).sets[0], { w: 42.5, r: 6, done: false })
+  assert.equal(plan([ses('2026-12-21', [[40, 8], [40, 7]])]).sube, false)
+  assert.equal(plan([ses('2026-12-21', [[40, 8], [40, 8, false]])]).sube, false)
+  assert.equal(plan([]).sets[0].w, null)
+})
+test('asistido baja la ayuda; plancha suma 5 s', () => {
+  const a = { ...def, kind: 'asistido' }, p = { ...def, kind: 'corporal', unit: 'seg', min: 40, max: 40 }
+  assert.equal(plan([ses('2026-12-21', [[20, 8], [20, 8]], a)], a).sets[0].w, 17.5)
+  assert.equal(plan([ses('2026-12-21', [[0, 8], [0, 8]], a)], a).sets[0].w, 0)
+  assert.equal(plan([ses('2026-12-21', [[null, 40], [null, 40]], p)], p).sets[0].r, 45)
+})
+test('última vez prefiere el mismo día de rutina', () => {
+  const s = [ses('2026-12-21', [[40, 8]]), ses('2026-12-24', [[35, 10]], { dow: 4 })]
+  assert.equal(L.ultimaVez(s, 'a', 1).date, '2026-12-21')
+  assert.equal(L.ultimaVez(s, 'a', 6).date, '2026-12-24')
+})
+test('récords y volumen', () => {
+  const n = ses('2026-12-28', [[45, 6]])
+  assert.equal(L.records(n, []).length, 0)
+  assert.equal(L.records(n, [ses('2026-12-21', [[40, 8]])])[0].antes, 40)
+  assert.equal(L.volumen(n), 270)
+  assert.equal(L.volumen(ses('2026-12-28', [[10, 10]], { kind: 'mancuerna' })), 200)
+})
+test('ritmo de peso, incluso cruzando el año', () => {
+  const b = (...x) => x.map(([d, kg]) => ({ d, kg }))
+  assert.equal(L.lunesDe('2027-01-03'), '2026-12-28')
+  assert.equal(L.ritmo(b(['2026-12-28', 55], ['2027-01-05', 55.2])), null)
+  assert.deepEqual(L.ritmo(b(['2026-12-28', 55], ['2027-01-12', 55.4])), { kg: 0.2, estado: 'meta' })
+  assert.equal(L.ritmo(b(['2026-12-28', 55], ['2027-01-12', 55])).estado, 'nada')
+})
+test('números, reloj y respaldo', () => {
+  assert.equal(L.leerNum('42,5'), 42.5); assert.equal(L.leerNum(''), null); assert.equal(L.leerNum('-3'), null)
+  assert.equal(L.reloj(150), '2:30'); assert.equal(L.reloj(3725), '1:02:05')
+  assert.equal(L.respaldoValido({ v: 1, routine: L.rutinaInicial(), sessions: [], body: [] }), true)
+  assert.equal(L.respaldoValido({ v: 1, routine: [] }), false)
+})

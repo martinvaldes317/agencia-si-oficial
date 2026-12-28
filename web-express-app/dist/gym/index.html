@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi rutina</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#E3E8EB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#18222C" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi rutina">
+<link rel="manifest" href="/gym/manifest.webmanifest">
+<link rel="icon" href="/gym/icono-192.png">
+<link rel="apple-touch-icon" href="/gym/icono-180.png">
+<link rel="preload" href="/gym/numeros.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/gym/style.css">
+</head>
+<body>
+<main id="app"><p class="cargando">Cargando tu rutina…</p></main>
+<div id="abajo">
+  <section id="crono" hidden aria-label="Temporizador"></section>
+  <nav id="tabs" aria-label="Secciones"></nav>
+</div>
+<div id="aviso" role="status" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="archivo" accept="application/json,.json" hidden aria-label="Respaldo">
+<noscript>Activa JavaScript para usar la app.</noscript>
+<script type="module" src="/gym/app.js"></script>
+</body>
+</html>
