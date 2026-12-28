@@ -39,6 +39,13 @@ async function actual(id) {
   const [[f]] = await db.query('SELECT rev, data FROM gym_estado WHERE id = ?', [id])
   return { rev: f.rev, data: f.data ? JSON.parse(f.data) : null }
 }
+// Meta y comidas por persona, { usuario: { meta, comidas } }. Datos privados: el archivo vive solo en el servidor
+async function perfil(usuario) {
+  try { return JSON.parse(await fs.promises.readFile(path.join(__dirname, 'perfiles.json'), 'utf8'))[usuario] || null } catch (e) {
+    if (e.code !== 'ENOENT') console.error('perfiles.json', e.message)
+    return null
+  }
+}
 
 async function atender(req) {
   const url = new URL(req.url, 'http://x'), ruta = url.pathname.replace(/^\/gym\/api/, '').replace(/\/$/, '')
@@ -55,7 +62,7 @@ async function atender(req) {
   const token = (req.headers.authorization || '').replace(/^Bearer /, ''), yo = USUARIOS.find(x => iguales(token, x.token))
   if (!yo) throw error(401, 'Vuelve a conectar')
   await listo
-  if (req.method === 'GET') return actual(yo.id)
+  if (req.method === 'GET') return { ...await actual(yo.id), perfil: await perfil(yo.usuario) }
   if (req.method !== 'POST') throw error(405, 'Método no permitido')
   const { rev, data } = await cuerpo(req) || {}
   if (!Number.isInteger(rev) || !valido(data)) throw error(400, 'Datos inválidos')

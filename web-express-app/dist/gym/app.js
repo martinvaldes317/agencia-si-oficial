@@ -1,4 +1,4 @@
-import * as L from './logic.js?v=7'
+import * as L from './logic.js?v=8'
 
 const $ = s => document.querySelector(s)
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -26,7 +26,10 @@ function guardar() { if (miCambio) { S.rutinaVista = firma(); miCambio = false }
 // Cada persona tiene su propio registro: en un celular compartido no se mezclan
 const clave = u => u && u !== 'martin' ? `estado:${u}` : 'estado'
 // El plan de comidas y la meta de peso son de Martin; para el resto no se muestran
-const conPlan = () => !S.usuario || S.usuario === 'martin'
+const esMartin = () => !S.usuario || S.usuario === 'martin'
+// Meta y comidas de cada persona: son privadas, llegan del servidor con su clave y nunca van en el código
+const baja = () => S.perfil?.meta === 'bajar'
+const conPlan = () => esMartin() || !!S.perfil?.comidas
 const Nombre = u => u[0].toUpperCase() + u.slice(1)
 function persistir() {
   const falla = () => avisar('No se pudo guardar. Exporta un respaldo desde Ajustes.')
@@ -70,12 +73,14 @@ async function sincronizar() {
   const token = nube.token, sigue = () => { if (nube.token !== token) throw Object.assign(new Error('cambio'), { code: 'cambio' }) }
   try {
     for (let i = 0; ; i++) {
-      const { rev, data } = await pedir('estado', null, token)
+      const { rev, data, perfil = null } = await pedir('estado', null, token)
       sigue()
+      const otro = JSON.stringify(perfil) !== JSON.stringify(S.perfil ?? null)
+      S.perfil = perfil
       if (data && !L.respaldoValido(data)) throw new Error('datos')
       const antes = foto(), union = L.fusionar(S, data || S)
       Object.assign(S, union); nube.visto = foto()
-      if (nube.visto !== antes) { persistir(); if (!document.activeElement?.matches('input, select') && !$('#dlg').open) pintar() }
+      if (otro || nube.visto !== antes) { persistir(); if (!document.activeElement?.matches('input, select') && !$('#dlg').open) pintar() }
       if (data && JSON.stringify(L.fusionar(data, data)) === nube.visto) break
       try { await pedir('estado', { rev, data: union }, token); sigue(); break } catch (e) { if (e.code !== 409 || i > 3) throw e }
     }
@@ -130,8 +135,8 @@ function avisarRutina() {
   const f = firma(), antes = S.rutinaVista
   if (f === antes) return
   S.rutinaVista = f; persistir()
-  // Primera vez en este celular: solo se anuncia la rutina que se le preparó a Laura
-  if (!antes && f !== firma(L.rutinaLaura())) return
+  // Primera vez en este celular: solo se anuncia si es la rutina mixta, que se carga desde el servidor
+  if (!antes && f !== firma(L.rutinaMixta())) return
   const dias = S.routine.filter(d => d.exs.length), n = $('#noti')
   n.innerHTML = `<button class="cuerpo" data-a="vernoti">${llama('--f:1')}<span><b>${S.usuario ? `${esc(Nombre(S.usuario))}, tu` : 'Tu'} rutina nueva está lista</b><span class="chico">${plural(dias.length, 'día', 'días')}, ${plural(dias.reduce((t, d) => t + d.exs.length, 0), 'ejercicio', 'ejercicios')}. Toca para verla.</span>
     <span class="focos">${SEMANA.map(x => { const i = dias.findIndex(d => d.dow === x); return `<i class="${i < 0 ? '' : 'on'}" style="--i:${i}">${DIAS[x].slice(0, 2)}</i>` }).join('')}</span></span></button><button class="x" data-a="cerrarnoti" aria-label="Cerrar aviso">×</button>`
@@ -333,7 +338,7 @@ function vHoy() {
   const tira = `<div class="dias">${SEMANA.map(n => `<button data-a="dia" data-v="${n}" aria-pressed="${n === ui.dow}" aria-label="${DIAS[n]}${ok.has(n) ? ', hecho' : ''}" class="${n === hoy ? 'hoy' : ''} ${diaDe(n)?.exs.length ? '' : 'descanso'}">${DIAS[n].slice(0, 2)}${ok.has(n) ? '<i>✓</i>' : ''}</button>`).join('')}</div>`
   if (!d?.exs.length) {
     const sig = [1, 2, 3, 4, 5, 6, 7].map(i => diaDe((ui.dow + i) % 7)).find(x => x?.exs.length)
-    return `${cabecera('Descanso')}${tira}${barraSemana()}${lineaRacha()}${lineaSueno()}<p style="margin-top:20px">El músculo crece mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
+    return `${cabecera('Descanso')}${tira}${barraSemana()}${lineaRacha()}${lineaSueno()}<p style="margin-top:20px">El músculo ${baja() ? 'se recupera' : 'crece'} mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
       ${sig ? `<button class="btn ancho" data-a="dia" data-v="${sig.dow}">Ver ${DIAS[sig.dow].toLowerCase()}: ${esc(sig.name.toLowerCase())}</button>` : ''}${instalar()}`
   }
   return `${cabecera(d.name)}${tira}${barraSemana()}${lineaRacha()}${lineaSueno()}
@@ -387,16 +392,20 @@ function vProgreso() {
   S.sessions.forEach(s => s.exs.forEach(e => { if (L.hechas(e).length) ids.set(e.id, e.name) }))
   S.routine.forEach(d => d.exs.forEach(e => { if (ids.has(e.id)) ids.set(e.id, e.name) }))
   if (!ids.has(ui.graf)) ui.graf = [...ids.keys()][0]
-  const pr = L.promedios(S.body), r = pr.length ? L.ritmo(S.body) : null
+  const pr = L.promedios(S.body), r = pr.length ? L.ritmo(S.body, baja()) : null
   const cuerpo = `<h2 style="margin-top:20px">Peso corporal</h2>
-    ${pr.length ? `<div class="cifras"><div><div class="cifra">${L.num(pr.at(-1).kg, 1)} kg</div><span>promedio de la semana</span></div>${r ? `<div><div class="cifra">${r.kg > 0 ? '+' : ''}${L.num(r.kg)}</div><span>kg por semana${conPlan() ? ' (meta 0,15 a 0,3)' : ''}</span></div>` : ''}</div>
+    ${pr.length ? `<div class="cifras"><div><div class="cifra">${L.num(pr.at(-1).kg, 1)} kg</div><span>promedio de la semana</span></div>${r ? `<div><div class="cifra">${r.kg > 0 ? '+' : ''}${L.num(r.kg)}</div><span>kg por semana${!conPlan() ? '' : baja() ? ' (meta −0,25 a −0,6)' : ' (meta 0,15 a 0,3)'}</span></div>` : ''}</div>
       ${grafico('Peso corporal, promedio semanal', pr.map(p => ({ d: p.semana, v: p.kg, et: `Semana del ${corta(p.semana)}` })), { u: 'kg', sueltos: S.body.map(b => ({ d: b.d, v: b.kg })) })}
       <p class="clave"><span><i></i>Promedio semanal</span><span><i class="p"></i>Cada pesaje</span></p>` : ''}
-    ${!r ? '<p class="tenue chico">Con 2 semanas de pesajes verás a qué ritmo cambia.</p>' : !conPlan() ? '' : `<div class="nota">${{
+    ${!r ? '<p class="tenue chico">Con 2 semanas de pesajes verás a qué ritmo cambia.</p>' : !conPlan() ? '' : `<div class="nota">${(baja() ? {
+      nada: '<b>No has bajado en 2 semanas o más.</b><p>Revisa las porciones de pan, arroz, papas y aceite, y camina 20 minutos más al día. No te saltes comidas.</p>',
+      lento: '<b>Bajas, pero más lento que la meta.</b><p>Vas bien. Revisa las porciones y lo que comes fuera del plan.</p>',
+      meta: '<b>Vas en la meta.</b><p>Mantén las comidas como están.</p>',
+      rapido: '<b>Bajas más rápido que la meta.</b><p>Así también se pierde músculo. Agrega 1 fruta y 1 yogur al día.</p>' } : {
       nada: `<b>No has subido en 2 semanas o más.</b><p>Agrega 30 g de maní y 1 plátano al día.</p>${S.extra ? '<p class="tenue chico">Ya está en tu plan. Si sigues igual, suma otra porción.</p>' : '<button class="btn ancho" data-a="extra">Agregar al plan de comidas</button>'}`,
       lento: '<b>Subes, pero más lento que la meta.</b><p>Revisa si estás completando todas las comidas.</p>',
       meta: '<b>Vas en la meta.</b><p>Mantén las comidas como están.</p>',
-      rapido: '<b>Subes más rápido que la meta.</b><p>Si se repite otra semana, baja un poco las porciones.</p>' }[r.estado]}</div>`}
+      rapido: '<b>Subes más rápido que la meta.</b><p>Si se repite otra semana, baja un poco las porciones.</p>' })[r.estado]}</div>`}
     <form data-f="peso" class="fila" style="align-items:end"><label class="campo" style="flex:1">Peso de hoy, en ayunas (kg)<input name="kg" inputmode="decimal" required autocomplete="off" placeholder="0,0"></label><button class="btn pri">Guardar</button></form>
     <p class="tenue chico" style="margin-top:8px">Pésate 3 mañanas por semana.</p>
     ${S.body.length ? `<details><summary>Ver pesajes</summary><table><tr><th>Fecha</th><th>Peso</th><th></th></tr>${[...S.body].reverse().map(b => `<tr><td>${corta(b.d)}</td><td>${L.num(b.kg)} kg</td><td><button class="link peligro" data-a="borrapeso" data-v="${b.d}">Borrar</button></td></tr>`).join('')}</table></details>` : ''}`
@@ -416,14 +425,14 @@ function vProgreso() {
 
 // ── Pantalla: Comida ──
 function vComida() {
-  const plan = S.extra ? [...L.COMIDAS, L.COMIDA_EXTRA] : L.COMIDAS, ok = S.meals[L.ymd()] || []
+  const plan = S.perfil?.comidas ? S.perfil.comidas : S.extra ? [...L.COMIDAS, L.COMIDA_EXTRA] : L.COMIDAS, ok = S.meals[L.ymd()] || []
   const suma = (k, l) => l.reduce((a, c) => a + c[k], 0), com = plan.filter(c => ok.includes(c.id))
   const tk = suma('kcal', plan), tp = suma('prot', plan), k = suma('kcal', com), p = suma('prot', com)
   return `<h1>Comida</h1><div class="cifras"><div style="flex:1"><div class="cifra">${L.num(k)}</div><span>de ${L.num(tk)} kcal</span><progress max="${tk}" value="${k}" aria-label="Calorías"></progress></div>
       <div style="flex:1"><div class="cifra">${p} g</div><span>de ${tp} g de proteína</span><progress max="${tp}" value="${p}" aria-label="Proteína"></progress></div></div>
-    <ul class="lista">${plan.map(c => `<li><label class="check"><input type="checkbox" data-c="comida" value="${c.id}" ${ok.includes(c.id) ? 'checked' : ''}><span><b>${c.name}</b><br><span class="tenue chico">${c.que}</span></span><span class="dato tenue chico">${c.kcal} kcal<br>${c.prot} g</span></label></li>`).join('')}</ul>
-    ${S.extra ? '<button class="link" data-a="extra">Quitar el extra del plan</button>' : ''}
-    <h2>Cambios equivalentes</h2><p><b>Pollo o carne:</b> pescado, atún, pavo o cerdo magro.</p><p><b>Arroz o papas:</b> fideos, quinoa o choclo.</p><p><b>Legumbres:</b> porotos o lentejas al almuerzo, 2 o 3 veces por semana.</p>
+    <ul class="lista">${plan.map(c => `<li><label class="check"><input type="checkbox" data-c="comida" value="${c.id}" ${ok.includes(c.id) ? 'checked' : ''}><span><b>${esc(c.name)}</b><br><span class="tenue chico">${esc(c.que)}</span></span><span class="dato tenue chico">${c.kcal} kcal<br>${c.prot} g</span></label></li>`).join('')}</ul>
+    ${S.extra && !S.perfil?.comidas ? '<button class="link" data-a="extra">Quitar el extra del plan</button>' : ''}
+    <h2>Cambios equivalentes</h2><p><b>Pollo o carne:</b> pescado, atún, pavo o cerdo magro.</p><p><b>Arroz o papas:</b> fideos, quinoa o choclo.</p><p><b>Legumbres:</b> porotos o lentejas al almuerzo, 2 o 3 veces por semana.</p>${baja() ? '<p><b>Si quedas con hambre:</b> suma ensalada o verduras, no achiques las comidas.</p>' : ''}
     <p class="tenue chico">Los valores son estimados. Sirve igual para días de entrenamiento y de descanso. La lista se reinicia cada día.</p>`
 }
 
@@ -595,7 +604,7 @@ async function entrar({ token, usuario }) {
     if (S.active) abrirEj(pendiente())
   }
   S.usuario = usuario; S.sinClave = false; ui.tab = 'hoy'
-  if (!conPlan()) S.body = S.body.filter(b => !b.ejemplo)
+  if (!esMartin()) S.body = S.body.filter(b => !b.ejemplo)
   nube.token = token; nube.estado = ''; nube.visto = null; nube.cuando = null
   persistir(); pantalla(); pintar(); await sincronizar(); pintar()
   if (nube.estado || $('#noti').hidden) avisar(nube.estado || `Hola, ${Nombre(usuario)}. Tus datos están en el servidor.`)
@@ -893,6 +902,6 @@ if (sw && (location.protocol === 'https:' || location.hostname === 'localhost'))
   let habia = !!sw.controller, lista = false
   const aplicar = () => { if (lista && !$('#dlg').open && !document.activeElement?.matches('input, select')) location.reload() }
   sw.addEventListener('controllerchange', () => { if (habia) { lista = true; aplicar() } habia = true })
-  const reg = sw.register('/gym/sw.js?v=16', { scope: '/gym/' }).catch(() => null)
+  const reg = sw.register('/gym/sw.js?v=17', { scope: '/gym/' }).catch(() => null)
   document.addEventListener('visibilitychange', () => { if (lista) aplicar(); else if (!document.hidden) reg.then(r => r?.update()).catch(() => {}) })
 }

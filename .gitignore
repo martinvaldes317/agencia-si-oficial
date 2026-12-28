@@ -33,3 +33,6 @@ web-express-app/server/.prisma/
 
 # Archivos privados del módulo Proyectos Web
 web-express-app/server/uploads/projects/
+
+# Datos personales de /gym (solo en el servidor)
+web-express-app/gym-api/perfiles.json

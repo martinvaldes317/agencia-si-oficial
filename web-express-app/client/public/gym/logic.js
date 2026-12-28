@@ -96,9 +96,8 @@ export function ultimaVez(sessions, id, dow) {
   return s ? { date: s.date, ex: conEj(s, id) } : null
 }
 
-// Rutina de Laura: bajar de peso y fortalecer el abdomen, lunes a viernes. Fuerza de cuerpo
-// completo, abdomen a diario y cardio al final. Vive en su cuenta del servidor, donde se puede editar.
-export function rutinaLaura() {
+// Rutina de lunes a viernes: fuerza de cuerpo completo, abdomen a diario y cardio al final
+export function rutinaMixta() {
   const F = { rest: 75 }, A = { rest: 45 }, seg = { unit: 'seg', rest: 45 }
   const cardio = (id, name, min, max) => ej(id, name, 1, min * 60, max * 60, 'corporal', { unit: 'seg', rest: 60 })
   return [
@@ -202,11 +201,12 @@ export function promedios(body) {
     .map(([semana, v]) => ({ semana, n: v.length, kg: v.reduce((a, b) => a + b, 0) / v.length }))
 }
 // Compara la última semana con la más reciente que esté al menos 2 semanas atrás
-export function ritmo(body) {
+export function ritmo(body, bajar = false) {
   const p = promedios(body), fin = p.at(-1)
   const ini = p.filter(x => semanasEntre(x.semana, fin.semana) >= 2).at(-1)
   if (!ini) return null
   const kg = Math.round((fin.kg - ini.kg) / semanasEntre(ini.semana, fin.semana) * 100) / 100
+  if (bajar) return { kg, estado: kg > -0.1 ? 'nada' : kg > -0.25 ? 'lento' : kg >= -0.6 ? 'meta' : 'rapido' }
   return { kg, estado: kg <= 0 ? 'nada' : kg < 0.15 ? 'lento' : kg <= 0.3 ? 'meta' : 'rapido' }
 }
 
@@ -390,7 +390,7 @@ const VIDEOS = {
   'abs-polea': 'ui3iEsYbXtI',
 }
 const plano = t => t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-const POR_NOMBRE = new Map([...rutinaInicial(), ...rutinaLaura()].flatMap(d => d.exs).map(e => [plano(e.name), e.id]))
+const POR_NOMBRE = new Map([...rutinaInicial(), ...rutinaMixta()].flatMap(d => d.exs).map(e => [plano(e.name), e.id]))
 export function guia(name) {
   const id = POR_NOMBRE.get(plano(name))
   return id ? { id, texto: GUIAS[id], video: VIDEOS[id], fotos: (id === 'plancha' ? [0] : [0, 1]).map(n => `/gym/fotos/${id}-${n}.jpg`) } : null

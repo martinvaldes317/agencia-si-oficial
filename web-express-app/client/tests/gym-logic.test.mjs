@@ -121,8 +121,8 @@ test('sueño: cruza la medianoche, promedia la semana y se sincroniza', () => {
   assert.ok(L.respaldoValido(base) && !L.respaldoValido({ ...base, sueno: [{ d: 1 }] }))
 })
 
-test('rutina de Laura: lunes a viernes, abdomen y cardio cada día, todo con guía', () => {
-  const r = L.rutinaLaura(), abdomen = ['plancha', 'plancha-lateral', 'dead-bug', 'crunch-inverso', 'crunch-bicicleta', 'abs-polea']
+test('rutina mixta: lunes a viernes, abdomen y cardio cada día, todo con guía', () => {
+  const r = L.rutinaMixta(), abdomen = ['plancha', 'plancha-lateral', 'dead-bug', 'crunch-inverso', 'crunch-bicicleta', 'abs-polea']
   assert.deepEqual(r.map(d => d.dow), [1, 2, 3, 4, 5])
   for (const d of r) {
     assert.ok(d.exs.some(e => abdomen.includes(e.id)) && d.exs.at(-1).min >= 1200, d.name)
@@ -132,4 +132,9 @@ test('rutina de Laura: lunes a viernes, abdomen y cardio cada día, todo con gu�
   const c = r[0].exs.at(-1), u = { ex: { ...c, sets: [{ r: 1800, done: true }] } }
   assert.equal(L.planificar(c, u).sets[0].r, 1860)
   assert.equal(L.planificar(c, { ex: { ...c, sets: [{ r: 1250, done: true }] } }).sets[0].r, 1250)
+})
+
+test('ritmo cuando la meta es bajar', () => {
+  const r = kg => L.ritmo([{ d: '2026-12-28', kg: 80 }, { d: '2027-01-12', kg }], true).estado
+  assert.deepEqual([80.4, 80, 79.7, 79.2, 78].map(r), ['nada', 'nada', 'lento', 'meta', 'rapido'])
 })
