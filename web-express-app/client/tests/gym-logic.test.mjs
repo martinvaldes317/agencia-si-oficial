@@ -147,3 +147,15 @@ test('peso objetivo: lo que falta, avance y días', () => {
   assert.ok(L.avanceMeta(o, 79.8, '2027-02-01').lista)
   assert.equal(L.avanceMeta({ kg: 60, desde: 55, fecha: '2027-02-10' }, 56, '2027-01-10').faltan, 4)
 })
+
+test('IMC y cintura: rangos, sincronización y versiones anteriores', () => {
+  assert.deepEqual(L.imc(80, 180), { v: 24.7, rango: 'en el rango normal' })
+  assert.deepEqual([50, 81, 98].map(k => L.imc(k, 180).rango), ['bajo el rango normal', 'sobre el rango normal', 'muy sobre el rango normal'])
+  const base = { v: 1, routine: [], sessions: [], body: [], meals: {}, created: 1, cfgT: 3 }, c = (d, cm, t = 1) => ({ d, cm, t })
+  const r = igual({ ...base, altura: 180, cintura: [c('2027-01-04', 90)] }, { ...base, cintura: [c('2027-01-04', 89, 5), c('2027-01-11', 88)] })
+  assert.deepEqual(r.cintura.map(x => x.cm), [89, 88])
+  // Un celular con la versión anterior no borra la estatura ni las medidas
+  assert.equal(igual(r, base).altura, 180); assert.equal(igual(r, base).cintura.length, 2)
+  assert.equal(igual(r, { ...base, borrados: { 'c:2027-01-11': 9 } }).cintura.length, 1)
+  assert.ok(!L.respaldoValido({ ...base, cintura: [{ d: 1 }] }))
+})

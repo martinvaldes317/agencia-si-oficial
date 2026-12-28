@@ -231,3 +231,6 @@ dialog:focus { outline: none }
 .riel { display: block; height: 8px; margin-top: 8px; border-radius: 4px; overflow: hidden; background: var(--linea) }
 .riel i { display: block; height: 100%; min-width: 8px; border-radius: 4px; background: var(--verde); box-shadow: 0 0 10px var(--verde) }
 .lameta .riel { margin: 10px 0 6px } .grafico .lmeta { stroke: var(--verde); stroke-width: 1.5; stroke-dasharray: 5 4 } .grafico .tmeta { fill: var(--verde); font-weight: 700 }
+
+/* Cintura */
+.cint { margin-top: 0; border-top: 0; border-bottom: 1px solid var(--linea) } .cint .ico { flex: none; width: 30px; height: 30px; margin: 0; color: var(--verde) }

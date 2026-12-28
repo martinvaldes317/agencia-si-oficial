@@ -223,6 +223,12 @@ export function promedioSueno(sueno, hoy, n = 7) {
   return l.length ? { n: l.length, min: l.reduce((t, s) => t + s.min, 0) / l.length } : null
 }
 
+// IMC: solo peso y estatura, no distingue grasa de músculo
+export function imc(kg, cm) {
+  const v = Math.round(kg / (cm / 100) ** 2 * 10) / 10
+  return { v, rango: v < 18.5 ? 'bajo el rango normal' : v < 25 ? 'en el rango normal' : v < 30 ? 'sobre el rango normal' : 'muy sobre el rango normal' }
+}
+
 // Peso objetivo con fecha: { kg, desde, fecha }. Sirve para bajar o para subir
 export function avanceMeta(o, kg, hoy) {
   const total = o.desde - o.kg, hecho = o.desde - kg
@@ -235,7 +241,8 @@ export function respaldoValido(d) {
     d.routine.every(x => Number.isInteger(x.dow) && Array.isArray(x.exs)) &&
     d.sessions.every(s => typeof s.date === 'string' && Array.isArray(s.exs) && s.exs.every(e => Array.isArray(e.sets))) &&
     d.body.every(b => typeof b.d === 'string' && Number.isFinite(b.kg)) &&
-    (d.sueno === undefined || Array.isArray(d.sueno) && d.sueno.every(n => typeof n.d === 'string' && Number.isFinite(n.min)))
+    (d.sueno === undefined || Array.isArray(d.sueno) && d.sueno.every(n => typeof n.d === 'string' && Number.isFinite(n.min))) &&
+    (d.cintura === undefined || Array.isArray(d.cintura) && d.cintura.every(c => typeof c.d === 'string' && Number.isFinite(c.cm)))
 }
 
 // ── Sincronización ──
@@ -244,6 +251,7 @@ export const compartido = S => ({
   v: 1, routine: S.routine, extra: S.extra, barKg: S.barKg, cfgT: S.cfgT || 0,
   sessions: S.sessions, body: S.body, meals: S.meals, mealsT: S.mealsT || {},
   borrados: S.borrados || {}, created: S.created, sueno: S.sueno || [],
+  cintura: S.cintura || [], altura: S.altura || null,
 })
 // Une dos estados sin perder nada: fusionar(a, b) equivale a fusionar(b, a)
 export function fusionar(a, b) {
@@ -273,6 +281,8 @@ export function fusionar(a, b) {
     meals, mealsT, borrados: Object.fromEntries(Object.entries(borrados).sort((x, y) => x[0] < y[0] ? -1 : 1)),
     created: Math.min(a.created, b.created),
     sueno: unir(a.sueno, b.sueno, x => x.d, tb, 'n:').sort((x, y) => x.d < y.d ? -1 : 1),
+    cintura: unir(a.cintura, b.cintura, x => x.d, tb, 'c:').sort((x, y) => x.d < y.d ? -1 : 1),
+    altura: cfg.altura || a.altura || b.altura,
   }
 }
 
