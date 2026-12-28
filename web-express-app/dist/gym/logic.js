@@ -256,3 +256,69 @@ export function premios(sessions, hoy, plan) {
   }
   return PREMIOS.map(p => ({ ...p, valor: Math.min(v[p.tipo], p.meta), listo: v[p.tipo] >= p.meta }))
 }
+
+// ── Guía de cada ejercicio: fotos en fotos/<id>-0.jpg y -1.jpg (free-exercise-db, dominio público) ──
+// Se busca por nombre y no por id: si alguien renombra un ejercicio, no debe quedar la foto de otro.
+const GUIAS = {
+  'press-banca': 'Hombros atrás y abajo, pies firmes. Baja la barra controlada hasta la mitad del pecho y empuja. Pide ayuda o usa topes si vas pesado.',
+  'remo-barra': 'Inclina el torso con la espalda recta. Lleva la barra hacia el ombligo juntando los omóplatos, sin balancearte.',
+  'press-militar': 'Aprieta abdomen y glúteos. Empuja la barra desde los hombros hasta estirar los brazos, sin arquear la espalda baja.',
+  'jalon': 'Pecho arriba. Baja la barra hacia la parte alta del pecho llevando los codos hacia abajo, y sube lento.',
+  'curl-biceps': 'Codos pegados al cuerpo. Sube girando las palmas hacia ti y baja lento, sin impulso de la espalda.',
+  'triceps-polea': 'Codos fijos a los costados. Empuja hasta estirar los brazos y vuelve lento; solo se mueven los antebrazos.',
+  'sentadilla': 'Pies al ancho de hombros. Baja como si te sentaras, con la espalda firme, las rodillas en la línea de los pies y los talones apoyados.',
+  'pm-rumano': 'Parte de pie, con rodillas apenas flexionadas. Lleva la cadera atrás y baja la barra pegada a las piernas hasta sentir el estiramiento atrás del muslo. Espalda siempre recta.',
+  'prensa': 'Espalda baja y glúteos pegados al respaldo. Baja hasta donde no se despeguen y empuja sin trabar las rodillas.',
+  'curl-femoral': 'Cadera pegada al banco. Lleva los talones hacia los glúteos y baja lento.',
+  'gemelos': 'Baja los talones hasta sentir el estiramiento, sube a la punta de los pies y pausa un segundo arriba.',
+  'plancha': 'Codos bajo los hombros y cuerpo en línea recta. Aprieta abdomen y glúteos, y no dejes caer la cadera.',
+  'press-inclinado': 'Banco a unos 30 grados. Baja las mancuernas a los lados del pecho y empuja hacia arriba, con los hombros atrás.',
+  'fondos': 'Hombros lejos de las orejas. Baja hasta que los codos lleguen a unos 90 grados y sube. En la máquina, la plataforma te ayuda: más peso es más ayuda.',
+  'laterales': 'Codos apenas flexionados. Sube los brazos a los lados hasta la altura de los hombros y baja lento, sin impulso.',
+  'aperturas': 'Espalda apoyada y codos apenas flexionados. Junta los brazos al frente apretando el pecho y abre con control.',
+  'ext-triceps': 'Apoya bien los brazos y deja quietos los codos. Estira por completo y vuelve lento.',
+  'remo-polea': 'Espalda recta. Lleva el agarre al abdomen juntando los omóplatos, sin echar el cuerpo hacia atrás.',
+  'remo-mancuerna': 'Apoya una mano y una rodilla en el banco, con la espalda plana. Lleva la mancuerna hacia la cadera sin girar el torso.',
+  'face-pull': 'Polea a la altura de la cara. Tira la cuerda hacia la frente abriendo los codos y las manos.',
+  'curl-barra': 'Codos pegados al cuerpo. Sube la barra sin balancear la espalda y baja lento.',
+  'curl-martillo': 'Palmas mirándose durante todo el movimiento. Codos quietos, y baja lento.',
+  'zancadas': 'Da un paso largo y baja hasta que la rodilla de atrás casi toque el suelo. Torso derecho y empuja con el talón de adelante.',
+  'hip-thrust': 'Apoya los omóplatos en el banco. Sube la cadera hasta quedar en línea con las rodillas, aprieta los glúteos y no arquees la espalda baja.',
+  'ext-cuadriceps': 'Espalda apoyada y rodillas alineadas con el eje de la máquina. Estira las piernas, pausa y baja lento.',
+  'abs-polea': 'De rodillas, con la cuerda junto a la cabeza. Acerca las costillas a la cadera usando el abdomen, sin tirar con los brazos.',
+}
+// Videos de YouTube (reproductor oficial). Si uno desaparece, basta cambiar su código aquí.
+const VIDEOS = {
+  'press-banca': 'TAH8RxOS0VI',
+  'remo-barra': '3uiWjik2yEQ',
+  'press-militar': 'xM2FGQuhZAY',
+  'jalon': 'x2Y6Mb41zjY',
+  'curl-biceps': 'ajJWRrU5Fxo',
+  'triceps-polea': 'cGEPFQ99pyQ',
+  'sentadilla': 'dsCuiccYNGs',
+  'pm-rumano': 'BJgFG614Ljs',
+  'prensa': 'hl-EJUQ2yuc',
+  'curl-femoral': '9xbBr5Ytl8c',
+  'gemelos': 'oVDpGxF8-Qo',
+  'plancha': 'd0atctiI7Vw',
+  'press-inclinado': 'MkMf308jXww',
+  'fondos': 'lh5-K9Ll71s',
+  'laterales': 'hgLpdwMtEEs',
+  'aperturas': 'WKfTStqIXrw',
+  'ext-triceps': 'RDGZcBxTE74',
+  'remo-polea': 'R2ZjMO4YEMA',
+  'remo-mancuerna': '6sP06AxKAzU',
+  'face-pull': 'X-xCQ1gh-kA',
+  'curl-barra': 'PY9QylAMtyE',
+  'curl-martillo': 'OPqe0kCxmR8',
+  'zancadas': 'bG5T65o7wW8',
+  'hip-thrust': '14wE63cK26I',
+  'ext-cuadriceps': 'DI34ngDC8FU',
+  'abs-polea': 'ui3iEsYbXtI',
+}
+const plano = t => t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const POR_NOMBRE = new Map(rutinaInicial().flatMap(d => d.exs).map(e => [plano(e.name), e.id]))
+export function guia(name) {
+  const id = POR_NOMBRE.get(plano(name))
+  return id ? { id, texto: GUIAS[id], video: VIDEOS[id], fotos: (id === 'plancha' ? [0] : [0, 1]).map(n => `/gym/fotos/${id}-${n}.jpg`) } : null
+}

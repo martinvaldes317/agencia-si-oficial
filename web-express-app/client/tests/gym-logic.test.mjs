@@ -96,3 +96,10 @@ test('premios: récords, kilos y avance', () => {
   assert.equal(p['kilos-10000'].valor, 660); assert.equal(p['racha-5'].listo, false)
   assert.equal(L.premios([], '2026-12-28', 5).some(x => x.listo), false)
 })
+test('guía: los 26 ejercicios tienen texto y fotos; un nombre cambiado no hereda la foto', async () => {
+  const { existsSync } = await import('node:fs')
+  const nombres = new Set(L.rutinaInicial().flatMap(d => d.exs).map(e => e.name))
+  assert.equal(nombres.size, 26)
+  for (const n of nombres) { const g = L.guia(n); assert.ok(g?.texto, n); assert.match(g.video, /^[\w-]{11}$/); for (const f of g.fotos) assert.ok(existsSync(new URL(`../public${f}`, import.meta.url)), f) }
+  assert.equal(L.guia(' JALON al pecho ').id, 'jalon'); assert.equal(L.guia('Sentadilla búlgara'), null)
+})

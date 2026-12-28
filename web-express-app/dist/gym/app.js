@@ -1,4 +1,4 @@
-import * as L from './logic.js?v=3'
+import * as L from './logic.js?v=5'
 
 const $ = s => document.querySelector(s)
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -233,6 +233,8 @@ function ultimaTxt(u) {
   return h.every(s => s.w === h[0].w) ? `${L.num(h[0].w)} kg × ${h.map(s => s.r).join(', ')}` : h.map(s => serieTxt(u.ex, s)).join(', ')
 }
 
+const mini = e => { const g = L.guia(e.name); return g ? `<img class="mini" src="${g.fotos.at(-1)}" alt="" loading="lazy" width="64" height="48">` : '' }
+
 // ── Pantalla: Hoy ──
 function vHoy() {
   if (S.active) return vSesion()
@@ -247,8 +249,8 @@ function vHoy() {
     <button class="btn ${ok.has(d.dow) ? '' : 'pri'} grande ancho" data-a="empezar">${ok.has(d.dow) ? 'Repetir' : 'Empezar'} entrenamiento</button>
     <ul class="lista">${d.exs.map(e => {
       const u = L.ultimaVez(S.sessions, e.id, d.dow), p = L.planificar(e, u)
-      return `<li><div class="item"><span><b>${esc(e.name)}</b><span class="tenue chico">${rango(e)}</span></span>
-        <span class="dato chico ${p.sube ? 'sube' : 'tenue'}">${!u ? 'Primera vez' : p.sube ? `↑ ${serieTxt(e, p.sets[0])}` : esc(ultimaTxt(u))}</span></div></li>`
+      return `<li><button class="item" data-a="guia" data-v="${esc(e.name)}" aria-label="Ver cómo se hace ${esc(e.name)}">${mini(e)}<span style="flex:1"><b>${esc(e.name)}</b><span class="tenue chico">${rango(e)}</span></span>
+        <span class="dato chico ${p.sube ? 'sube' : 'tenue'}">${!u ? 'Primera vez' : p.sube ? `↑ ${serieTxt(e, p.sets[0])}` : esc(ultimaTxt(u))}</span></button></li>`
     }).join('')}</ul>${instalar()}`
 }
 const instalar = () => (nube.token ? '' : '<div class="nota chico"><b>Guarda tus datos en el servidor</b><p>Conéctate con tu clave para no perderlos.</p><button class="btn ancho" data-a="tab" data-v="rutina">Ir a conectar</button></div>') + (esMovil ? '' : `<div class="nota chico"><b>Instálala antes de empezar</b><p>En iPhone: Compartir, “Agregar a inicio”. En Android: menú del navegador, “Instalar”. Usa siempre ese ícono: lo que anotes en el navegador puede no aparecer en la app instalada.</p></div>`)
@@ -271,6 +273,7 @@ function vAbierto(e, i) {
     <input id="in-${k}" data-c="${k}" inputmode="${k === 'w' ? 'decimal' : 'numeric'}" value="${v == null ? '' : L.num(v)}" placeholder="–" autocomplete="off">
     <div class="mm"><button data-a="mas" data-k="${k}" data-v="${-paso}" aria-label="Bajar ${et}">−</button><button data-a="mas" data-k="${k}" data-v="${paso}" aria-label="Subir ${et}">+</button></div></div>`
   return `<li class="abierto"><button class="item" data-a="abrir" data-v="${i}" aria-expanded="true"><span><b style="font-size:20px">${esc(e.name)}</b><span class="tenue chico">${rango(e)}, descanso ${L.reloj(e.rest)}</span></span></button>
+    <button class="link" data-a="guia" data-v="${esc(e.name)}">Ver cómo se hace</button>
     ${u ? `<p class="chico tenue">La última vez (${corta(u.date)}): ${esc(ultimaTxt(u))}</p>` : '<p class="chico tenue">Primera vez. Parte con un peso que te deje 1 a 3 repeticiones de sobra.</p>'}
     ${e.sube ? `<p class="chico sube">↑ Completaste el máximo la última vez: ${e.kind === 'asistido' ? 'te toca menos ayuda' : e.kind === 'corporal' ? 'te toca un poco más' : 'te toca subir de peso'}.</p>` : ''}
     <div class="series">${e.sets.map((x, n) => `<button data-a="serie" data-v="${n}" class="${x.done ? 'ok' : ''}" aria-current="${n === j}" aria-label="Serie ${n + 1}, ${serieTxt(e, x)}${x.done ? ', hecha' : ''}">${x.done ? '✓ ' : ''}${serieTxt(e, x)}</button>`).join('')}<button data-a="otraserie" aria-label="Agregar una serie">+</button></div>
@@ -561,6 +564,15 @@ const A = {
   orden(v, k) { const l = diaDe(ui.editDia).exs, i = +v, j = i + +k; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; cambioCfg(); guardar(); pintar(); editor(j) },
   quitar(v) { diaDe(ui.editDia).exs.splice(+v, 1); cambioCfg(); guardar(); $('#dlg').close(); pintar(); avisar('Ejercicio quitado. Su historial se conserva.') },
   exportar, importar() { $('#archivo').click() },
+  guia(v) {
+    const g = L.guia(v), buscar = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${v} técnica correcta`)}`
+    // Sin internet quedan las fotos. YouTube exige saber qué página lo inserta (referrerpolicy)
+    const video = !g ? '' : navigator.onLine
+      ? `<iframe class="video" src="https://www.youtube-nocookie.com/embed/${g.video}?playsinline=1&rel=0&hl=es" title="Video: ${esc(v)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+      : '<p class="tenue chico" style="margin-top:8px">Sin internet: el video no está disponible, pero sí las fotos.</p>'
+    dialogo(`<h3>${esc(v)}</h3>${g ? `${video}<p>${g.texto}</p><div class="guia ${g.fotos.length > 1 ? 'dosfotos' : ''}">${g.fotos.map((f, i) => `<img src="${f}" alt="${g.fotos.length < 2 ? 'Posición' : i ? 'Posición final' : 'Posición inicial'}" width="640" height="427">`).join('')}</div>` : '<p class="tenue" style="margin-top:8px">Este ejercicio no tiene guía. Busca un video de ejemplo.</p>'}
+      <button class="btn pri ancho" data-a="cerrar">Cerrar</button><a class="link" href="${buscar}" target="_blank" rel="noopener">${g ? 'Buscar otro video' : 'Buscar video'} en YouTube</a>`)
+  },
   async compartir(v) {
     foto4ig = await imagen(v)
     const url = URL.createObjectURL(foto4ig)
@@ -618,6 +630,8 @@ document.addEventListener('change', ev => {
   else if (c === 'sonido') S.sound = i.checked
   guardar()
 })
+// Al cerrar se vacía, para que el video deje de sonar
+$('#dlg').addEventListener('close', () => { if (!$('#dlg').open) $('#dlg').innerHTML = '' })
 document.addEventListener('focusin', ev => { if (ev.target.matches('.ajuste input')) ev.target.select() })
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('.ajuste input')) ev.target.blur() })
 
@@ -699,8 +713,13 @@ try {
   if (S.active) abrirEj(Math.max(0, S.active.exs.findIndex(e => e.sets.some(s => !s.done))))
   persistir(); pintar(); pantalla(); sincronizar()
   setInterval(tic, 200)
+  // Baja las fotos de la rutina con calma, para tenerlas en el gimnasio sin señal
+  setTimeout(async () => {
+    if (!navigator.serviceWorker?.controller) return
+    for (const f of new Set(S.routine.flatMap(d => d.exs).flatMap(e => L.guia(e.name)?.fotos || []))) await fetch(f).catch(() => {})
+  }, 4000)
 } catch (e) {
   console.error(e)
   $('#app').innerHTML = '<h1>No se pudo abrir</h1><p style="margin-top:16px">El navegador no deja guardar datos. Sal del modo privado y vuelve a abrir la app.</p>'
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=6', { scope: '/gym/' }).catch(() => {})
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=8', { scope: '/gym/' }).catch(() => {})
