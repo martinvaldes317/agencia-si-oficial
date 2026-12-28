@@ -72,7 +72,7 @@ li.abierto { background: var(--hoja); margin: 0 -16px; padding: 4px 16px 18px }
 
 /* Temporizador y pestañas */
 #abajo { position: fixed; inset: auto 0 0; z-index: 5; background: var(--hoja); border-top: 1px solid var(--linea) }
-#tabs { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom) }
+#tabs { max-width: 560px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding-bottom: env(safe-area-inset-bottom) }
 #tabs button { min-height: 56px; font-size: 15px; font-weight: 600; color: var(--tinta2); border-top: 3px solid transparent }
 #tabs [aria-current=page] { color: var(--tinta); border-top-color: var(--azul) }
 #crono { position: relative; overflow: hidden; background: #D49D00; color: #14212E }

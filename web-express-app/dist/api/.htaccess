@@ -1,0 +1,9 @@
+# Entrega /api al backend Node (web-express-app/server, instalado fuera de public_html)
+PassengerEnabled on
+PassengerAppRoot /home/u686153167/domains/agenciasi.cl/backend
+PassengerAppType node
+PassengerNodejs /opt/alt/alt-nodejs22/root/bin/node
+PassengerStartupFile index.js
+PassengerBaseURI /api
+PassengerRestartDir /home/u686153167/domains/agenciasi.cl/backend/tmp
+RewriteEngine Off

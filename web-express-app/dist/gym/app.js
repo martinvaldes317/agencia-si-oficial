@@ -22,11 +22,17 @@ const leer = k => new Promise((ok, mal) => {
   r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error)
 })
 function guardar() { persistir(); programarSync() }
+// Cada persona tiene su propio registro: en un celular compartido no se mezclan
+const clave = u => u && u !== 'martin' ? `estado:${u}` : 'estado'
+// El plan de comidas y la meta de peso son de Martin; para el resto no se muestran
+const conPlan = () => !S.usuario || S.usuario === 'martin'
+const Nombre = u => u[0].toUpperCase() + u.slice(1)
 function persistir() {
   const falla = () => avisar('No se pudo guardar. Exporta un respaldo desde Rutina.')
   try {
     const t = db.transaction('kv', 'readwrite')
-    t.objectStore('kv').put(JSON.parse(JSON.stringify(S)), 'estado')
+    t.objectStore('kv').put(JSON.parse(JSON.stringify(S)), clave(S.usuario))
+    t.objectStore('kv').put(S.usuario || '', 'usuario')
     t.objectStore('kv').put(nube.token || '', 'token')
     t.onerror = t.onabort = falla
   } catch { falla() }
@@ -45,10 +51,10 @@ function programarSync() {
   if (!nube.token || foto() === nube.visto) return
   clearTimeout(tSync); tSync = setTimeout(sincronizar, 2000)
 }
-async function pedir(ruta, datos) {
+async function pedir(ruta, datos, token) {
   const r = await fetch(`/gym/api/${ruta}`, {
     method: datos ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(20000),
-    headers: { ...(datos && { 'Content-Type': 'application/json' }), ...(nube.token && { Authorization: `Bearer ${nube.token}` }) },
+    headers: { ...(datos && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
     body: datos && JSON.stringify(datos),
   })
   const j = await r.json()
@@ -59,18 +65,23 @@ async function sincronizar() {
   if (!nube.token) return
   if (sincronizando) { otra = true; return }
   sincronizando = true
+  // Si cambia la persona a mitad de camino, se descarta: nunca mezclar datos de dos
+  const token = nube.token, sigue = () => { if (nube.token !== token) throw Object.assign(new Error('cambio'), { code: 'cambio' }) }
   try {
     for (let i = 0; ; i++) {
-      const { rev, data } = await pedir('estado')
+      const { rev, data } = await pedir('estado', null, token)
+      sigue()
       if (data && !L.respaldoValido(data)) throw new Error('datos')
       const antes = foto(), union = L.fusionar(S, data || S)
       Object.assign(S, union); nube.visto = foto()
       if (nube.visto !== antes) { persistir(); if (!document.activeElement?.matches('input, select') && !$('#dlg').open) pintar() }
       if (data && JSON.stringify(L.fusionar(data, data)) === nube.visto) break
-      try { await pedir('estado', { rev, data: union }); break } catch (e) { if (e.code !== 409 || i > 3) throw e }
+      try { await pedir('estado', { rev, data: union }, token); sigue(); break } catch (e) { if (e.code !== 409 || i > 3) throw e }
     }
     nube.cuando = Date.now(); nube.estado = ''; fallos = 0
   } catch (e) {
+    sincronizando = false
+    if (e.code === 'cambio') { otra = false; if (nube.token) sincronizar(); return }
     nube.visto = null
     nube.estado = navigator.onLine ? 'No se pudo sincronizar. Se intentará de nuevo.' : 'Sin internet. Se sincronizará al volver.'
     // Reintenta a los 3, 6, 12… segundos, hasta cada 5 minutos
@@ -82,9 +93,9 @@ async function sincronizar() {
   if (otra) { otra = false; programarSync() }
 }
 const vNube = () => nube.token
-  ? `<p>${nube.estado || (nube.cuando ? `<span class="sube">✓ Guardado en el servidor</span> a las ${new Date(nube.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}.` : 'Sincronizando…')}</p>
-    <button class="btn ancho" data-a="sync">Sincronizar ahora</button><button class="link peligro" data-a="desconectar">Desconectar este dispositivo</button>`
-  : `<p class="tenue">Con tu clave, los datos se guardan también en el servidor y los ves en todos tus dispositivos.</p>
+  ? `<p>Conectado como <b>${esc(Nombre(S.usuario || 'martin'))}</b>.</p><p>${nube.estado || (nube.cuando ? `<span class="sube">✓ Guardado en el servidor</span> a las ${new Date(nube.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}.` : 'Sincronizando…')}</p>
+    <button class="btn ancho" data-a="sync">Sincronizar ahora</button><button class="link peligro" data-a="desconectar">Salir o cambiar de persona</button>`
+  : `<p class="tenue">${S.usuario ? `Estos son los datos de ${esc(Nombre(S.usuario))}. ` : ''}Con tu clave, los datos se guardan en el servidor y los ves en todos tus dispositivos. Cada persona tiene la suya.</p>
     <form data-f="clave" class="fila" style="align-items:end"><label class="campo" style="flex:1">Tu clave<input name="clave" type="password" autocomplete="current-password" autocapitalize="none" required></label><button class="btn pri">Conectar</button></form>`
 const borrar = k => { (S.borrados ||= {})[k] = Date.now() }
 const cambioCfg = () => { S.cfgT = Date.now() }
@@ -169,7 +180,7 @@ function vHoy() {
   const tira = `<div class="dias">${SEMANA.map(n => `<button data-a="dia" data-v="${n}" aria-pressed="${n === ui.dow}" aria-label="${DIAS[n]}${ok.has(n) ? ', hecho' : ''}" class="${n === hoy ? 'hoy' : ''} ${diaDe(n)?.exs.length ? '' : 'descanso'}">${DIAS[n].slice(0, 2)}${ok.has(n) ? '<i>✓</i>' : ''}</button>`).join('')}</div>`
   if (!d?.exs.length) {
     const sig = [1, 2, 3, 4, 5, 6, 7].map(i => diaDe((ui.dow + i) % 7)).find(x => x?.exs.length)
-    return `${tira}<h1>Descanso</h1>${barraSemana()}<p style="margin-top:20px">El músculo crece mientras descansas. Come tu plan completo y duerme 7 a 9 horas.</p>
+    return `${tira}<h1>Descanso</h1>${barraSemana()}<p style="margin-top:20px">El músculo crece mientras descansas. Come ${conPlan() ? 'tu plan completo' : 'bien'} y duerme 7 a 9 horas.</p>
       ${sig ? `<button class="btn ancho" data-a="dia" data-v="${sig.dow}">Ver ${DIAS[sig.dow].toLowerCase()}: ${esc(sig.name.toLowerCase())}</button>` : ''}${instalar()}`
   }
   return `${tira}<h1>${esc(d.name)}</h1>${barraSemana()}
@@ -219,15 +230,15 @@ function vProgreso() {
   if (!ids.has(ui.graf)) ui.graf = [...ids.keys()][0]
   const pr = L.promedios(S.body), r = pr.length ? L.ritmo(S.body) : null
   const cuerpo = `<h2 style="margin-top:20px">Peso corporal</h2>
-    ${pr.length ? `<div class="cifras"><div><div class="cifra">${L.num(pr.at(-1).kg, 1)} kg</div><span>promedio de la semana</span></div>${r ? `<div><div class="cifra">${r.kg > 0 ? '+' : ''}${L.num(r.kg)}</div><span>kg por semana (meta 0,15 a 0,3)</span></div>` : ''}</div>
+    ${pr.length ? `<div class="cifras"><div><div class="cifra">${L.num(pr.at(-1).kg, 1)} kg</div><span>promedio de la semana</span></div>${r ? `<div><div class="cifra">${r.kg > 0 ? '+' : ''}${L.num(r.kg)}</div><span>kg por semana${conPlan() ? ' (meta 0,15 a 0,3)' : ''}</span></div>` : ''}</div>
       ${grafico('Peso corporal, promedio semanal', pr.map(p => ({ d: p.semana, v: p.kg, et: `Semana del ${corta(p.semana)}` })), { u: 'kg', sueltos: S.body.map(b => ({ d: b.d, v: b.kg })) })}
       <p class="clave"><span><i></i>Promedio semanal</span><span><i class="p"></i>Cada pesaje</span></p>` : ''}
-    ${!r ? '<p class="tenue chico">Con 2 semanas de pesajes verás a qué ritmo subes.</p>' : `<div class="nota">${{
+    ${!r ? '<p class="tenue chico">Con 2 semanas de pesajes verás a qué ritmo cambia.</p>' : !conPlan() ? '' : `<div class="nota">${{
       nada: `<b>No has subido en 2 semanas o más.</b><p>Agrega 30 g de maní y 1 plátano al día.</p>${S.extra ? '<p class="tenue chico">Ya está en tu plan. Si sigues igual, suma otra porción.</p>' : '<button class="btn ancho" data-a="extra">Agregar al plan de comidas</button>'}`,
       lento: '<b>Subes, pero más lento que la meta.</b><p>Revisa si estás completando todas las comidas.</p>',
       meta: '<b>Vas en la meta.</b><p>Mantén las comidas como están.</p>',
       rapido: '<b>Subes más rápido que la meta.</b><p>Si se repite otra semana, baja un poco las porciones.</p>' }[r.estado]}</div>`}
-    <form data-f="peso" class="fila" style="align-items:end"><label class="campo" style="flex:1">Peso de hoy, en ayunas (kg)<input name="kg" inputmode="decimal" required autocomplete="off" placeholder="55,0"></label><button class="btn pri">Guardar</button></form>
+    <form data-f="peso" class="fila" style="align-items:end"><label class="campo" style="flex:1">Peso de hoy, en ayunas (kg)<input name="kg" inputmode="decimal" required autocomplete="off" placeholder="0,0"></label><button class="btn pri">Guardar</button></form>
     <p class="tenue chico" style="margin-top:8px">Pésate 3 mañanas por semana.</p>
     ${S.body.length ? `<details><summary>Ver pesajes</summary><table><tr><th>Fecha</th><th>Peso</th><th></th></tr>${[...S.body].reverse().map(b => `<tr><td>${corta(b.d)}</td><td>${L.num(b.kg)} kg</td><td><button class="link peligro" data-a="borrapeso" data-v="${b.d}">Borrar</button></td></tr>`).join('')}</table></details>` : ''}`
   if (!ids.size) return `<h1>Progreso</h1>${cuerpo}<h2>Fuerza</h2><p class="tenue">Termina tu primer entrenamiento y aquí verás cómo suben tus pesos.</p>`
@@ -275,8 +286,9 @@ function vRutina() {
 const VISTAS = { hoy: ['Hoy', vHoy], progreso: ['Progreso', vProgreso], comida: ['Comida', vComida], rutina: ['Rutina', vRutina] }
 function pintar() {
   const f = document.activeElement?.dataset?.a ? `[data-a="${document.activeElement.dataset.a}"][data-v="${document.activeElement.dataset.v ?? ''}"]${document.activeElement.dataset.k ? `[data-k="${document.activeElement.dataset.k}"]` : ''}` : null
+  if (ui.tab === 'comida' && !conPlan()) ui.tab = 'hoy'
   $('#app').innerHTML = VISTAS[ui.tab][1]()
-  $('#tabs').innerHTML = Object.entries(VISTAS).map(([k, [n]]) => `<button data-a="tab" data-v="${k}" ${k === ui.tab ? 'aria-current="page"' : ''}>${n}</button>`).join('')
+  $('#tabs').innerHTML = Object.entries(VISTAS).filter(([k]) => k !== 'comida' || conPlan()).map(([k, [n]]) => `<button data-a="tab" data-v="${k}" ${k === ui.tab ? 'aria-current="page"' : ''}>${n}</button>`).join('')
   if (f) document.querySelector(f)?.focus({ preventScroll: true })
   pintarCrono(); tic()
 }
@@ -388,6 +400,20 @@ function terminar() {
     ${viejo ? '<p>Hace más de 2 semanas que no respaldas tus datos.</p><button class="btn ancho" data-a="exportar">Exportar respaldo</button>' : ''}<button class="btn pri ancho" data-a="cerrar">Cerrar</button>`)
 }
 
+async function entrar({ token, usuario }) {
+  if (S.usuario && S.usuario !== usuario) {
+    persistir()
+    S = { ...inicial(), ...await leer(clave(usuario)) }
+    ui.ej = null; ui.graf = null; ui.editDia = null
+    if (S.active) abrirEj(0)
+  }
+  S.usuario = usuario
+  if (!conPlan()) S.body = S.body.filter(b => !b.ejemplo)
+  nube.token = token; nube.estado = ''; nube.visto = null; nube.cuando = null
+  persistir(); pantalla(); pintar(); await sincronizar(); pintar()
+  avisar(nube.estado || `Hola, ${Nombre(usuario)}. Tus datos están en el servidor.`)
+}
+
 // ── Diálogos ──
 function dialogo(html) { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0 }
 let alConfirmar
@@ -473,7 +499,7 @@ const A = {
   quitar(v) { diaDe(ui.editDia).exs.splice(+v, 1); cambioCfg(); guardar(); $('#dlg').close(); pintar(); avisar('Ejercicio quitado. Su historial se conserva.') },
   exportar, importar() { $('#archivo').click() },
   sync() { avisar('Sincronizando…'); sincronizar().then(() => avisar(nube.estado || 'Datos al día.')) },
-  desconectar() { confirmar('¿Desconectar este dispositivo?', 'Tus datos quedan aquí y en el servidor, pero dejarán de sincronizarse.', 'Desconectar', () => { nube.token = ''; nube.visto = null; persistir(); pintar() }) },
+  desconectar() { confirmar('¿Salir de esta cuenta?', 'Tus datos quedan guardados. Para volver, o para que entre otra persona, se escribe la clave.', 'Salir', () => { nube.token = ''; nube.visto = null; persistir(); pintar() }) },
   cerrar() { $('#dlg').close() },
   confirmar() { $('#dlg').close(); alConfirmar?.(); alConfirmar = null },
 }
@@ -528,10 +554,13 @@ document.addEventListener('submit', async ev => {
     guardar(); pintar(); return avisar('Peso guardado.')
   }
   if (f.dataset.f === 'clave') {
-    try { nube.token = (await pedir('entrar', { clave: d.clave })).token }
+    let r
+    try { r = await pedir('entrar', { clave: d.clave }) }
     catch (e) { return avisar(e.code === 401 ? 'Clave incorrecta.' : 'No se pudo conectar. Revisa tu internet.') }
-    document.activeElement?.blur(); nube.estado = ''; persistir(); pintar(); await sincronizar(); pintar()
-    return avisar(nube.estado || 'Conectado. Tus datos están en el servidor.')
+    document.activeElement?.blur()
+    const n = S.sessions.length
+    if (!S.usuario && (n || S.active)) return confirmar(`¿Lo anotado aquí es de ${esc(Nombre(r.usuario))}?`, 'Este celular tiene entrenamientos sin dueño. Se sumarán a esa cuenta.', `Sí, es de ${esc(Nombre(r.usuario))}`, () => entrar(r))
+    return entrar(r)
   }
   const n = k => L.leerNum(d[k]), i = +f.dataset.v, name = d.name.trim()
   const e = { name, sets: Math.round(n('sets')), min: Math.round(n('min')), max: Math.round(n('max')), rest: Math.round(n('rest')), step: n('step'), kind: d.kind, unit: d.unit }
@@ -554,7 +583,7 @@ async function restaurar(i) {
   if (!L.respaldoValido(d)) return avisar('Ese archivo no es un respaldo de Mi rutina.')
   confirmar('¿Restaurar este respaldo?', `Tiene ${d.sessions.length} entrenamientos y ${d.body.length} pesajes. ${nube.token ? 'Se suma a lo que ya está en el servidor.' : 'Reemplaza todo lo que hay en este celular.'}`, 'Restaurar respaldo', () => {
     const t = Date.now()
-    S = { ...inicial(), ...d, active: null, timer: null, cfgT: t }
+    S = { ...inicial(), ...d, usuario: S.usuario, active: null, timer: null, cfgT: t }
     // Marcados como recientes: si se habían borrado, vuelven
     S.sessions.forEach(s => { s.m = t }); S.body.forEach(b => { b.t = t }); ui.ej = null; ui.editDia = null; guardar(); pantalla(); pintar(); avisar('Respaldo restaurado.')
   })
@@ -584,11 +613,12 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { fallos = 0; sincronizar() })
 try {
   db = await abrir()
-  const guardado = await leer('estado')
+  const guardado = await leer(clave(await leer('usuario')))
   S = { ...inicial(), ...guardado }
   // Versión anterior sin fechas de cambio: una rutina ya editada gana a la de fábrica
   if (guardado && !guardado.cfgT && JSON.stringify(S.routine) !== JSON.stringify(L.rutinaInicial())) S.cfgT = 1
   nube.token = await leer('token') || ''
+  if (nube.token && !S.usuario) S.usuario = 'martin' // conectado antes de que hubiera dos personas
   if (S.active) abrirEj(Math.max(0, S.active.exs.findIndex(e => e.sets.some(s => !s.done))))
   persistir(); pintar(); pantalla(); sincronizar()
   setInterval(tic, 200)
@@ -596,4 +626,4 @@ try {
   console.error(e)
   $('#app').innerHTML = '<h1>No se pudo abrir</h1><p style="margin-top:16px">El navegador no deja guardar datos. Sal del modo privado y vuelve a abrir la app.</p>'
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=4', { scope: '/gym/' }).catch(() => {})
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=5', { scope: '/gym/' }).catch(() => {})

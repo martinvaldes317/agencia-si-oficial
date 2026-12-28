@@ -1,4 +1,7 @@
-require('dotenv').config();
+// El .env propio manda sobre las variables de hPanel (Hostinger las inyecta en todas
+// las apps del dominio); las líneas vacías no pisan nada.
+const envPropio = require('dotenv').config({ path: require('path').join(__dirname, '.env'), quiet: true }).parsed || {};
+for (const [k, v] of Object.entries(envPropio)) if (v) process.env[k] = v;
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
