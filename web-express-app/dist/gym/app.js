@@ -1,4 +1,4 @@
-import * as L from './logic.js'
+import * as L from './logic.js?v=2'
 
 const $ = s => document.querySelector(s)
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -17,26 +17,77 @@ const abrir = () => new Promise((ok, mal) => {
   r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error)
 })
 let db, S
-async function cargar() {
-  db = await abrir()
-  return new Promise((ok, mal) => {
-    const r = db.transaction('kv').objectStore('kv').get('estado')
-    r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error)
-  })
-}
-function guardar() {
+const leer = k => new Promise((ok, mal) => {
+  const r = db.transaction('kv').objectStore('kv').get(k)
+  r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error)
+})
+function guardar() { persistir(); programarSync() }
+function persistir() {
   const falla = () => avisar('No se pudo guardar. Exporta un respaldo desde Rutina.')
   try {
     const t = db.transaction('kv', 'readwrite')
     t.objectStore('kv').put(JSON.parse(JSON.stringify(S)), 'estado')
+    t.objectStore('kv').put(nube.token || '', 'token')
     t.onerror = t.onabort = falla
   } catch { falla() }
 }
 const inicial = () => ({
   v: 1, routine: L.rutinaInicial(), sessions: [], active: null, timer: null,
-  body: [{ d: L.ymd(), kg: 55 }], meals: {}, extra: false, barKg: 20, sound: true,
+  body: [{ d: L.ymd(), kg: 55, ejemplo: true }], meals: {}, mealsT: {}, borrados: {}, cfgT: 0, extra: false, barKg: 20, sound: true,
   created: Date.now(), backup: null,
 })
+
+// ── Sincronización con el servidor (opcional; sin conexión todo sigue en el celular) ──
+const nube = { token: '', visto: null, cuando: null, estado: '' }
+let tSync, sincronizando = false, otra = false, fallos = 0
+const foto = () => JSON.stringify(L.compartido(S))
+function programarSync() {
+  if (!nube.token || foto() === nube.visto) return
+  clearTimeout(tSync); tSync = setTimeout(sincronizar, 2000)
+}
+async function pedir(ruta, datos) {
+  const r = await fetch(`/gym/api/${ruta}`, {
+    method: datos ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(20000),
+    headers: { ...(datos && { 'Content-Type': 'application/json' }), ...(nube.token && { Authorization: `Bearer ${nube.token}` }) },
+    body: datos && JSON.stringify(datos),
+  })
+  const j = await r.json()
+  if (!r.ok) throw Object.assign(new Error(j.error), { code: r.status })
+  return j
+}
+async function sincronizar() {
+  if (!nube.token) return
+  if (sincronizando) { otra = true; return }
+  sincronizando = true
+  try {
+    for (let i = 0; ; i++) {
+      const { rev, data } = await pedir('estado')
+      if (data && !L.respaldoValido(data)) throw new Error('datos')
+      const antes = foto(), union = L.fusionar(S, data || S)
+      Object.assign(S, union); nube.visto = foto()
+      if (nube.visto !== antes) { persistir(); if (!document.activeElement?.matches('input, select') && !$('#dlg').open) pintar() }
+      if (data && JSON.stringify(L.fusionar(data, data)) === nube.visto) break
+      try { await pedir('estado', { rev, data: union }); break } catch (e) { if (e.code !== 409 || i > 3) throw e }
+    }
+    nube.cuando = Date.now(); nube.estado = ''; fallos = 0
+  } catch (e) {
+    nube.visto = null
+    nube.estado = navigator.onLine ? 'No se pudo sincronizar. Se intentará de nuevo.' : 'Sin internet. Se sincronizará al volver.'
+    // Reintenta a los 3, 6, 12… segundos, hasta cada 5 minutos
+    clearTimeout(tSync); tSync = setTimeout(sincronizar, Math.min(3e5, 3000 * 2 ** fallos++))
+    if (e.code === 401) { nube.token = ''; persistir(); avisar('La clave cambió. Conéctate de nuevo en Rutina.') }
+  }
+  sincronizando = false
+  if ($('#nube')) $('#nube').innerHTML = vNube()
+  if (otra) { otra = false; programarSync() }
+}
+const vNube = () => nube.token
+  ? `<p>${nube.estado || (nube.cuando ? `<span class="sube">✓ Guardado en el servidor</span> a las ${new Date(nube.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}.` : 'Sincronizando…')}</p>
+    <button class="btn ancho" data-a="sync">Sincronizar ahora</button><button class="link peligro" data-a="desconectar">Desconectar este dispositivo</button>`
+  : `<p class="tenue">Con tu clave, los datos se guardan también en el servidor y los ves en todos tus dispositivos.</p>
+    <form data-f="clave" class="fila" style="align-items:end"><label class="campo" style="flex:1">Tu clave<input name="clave" type="password" autocomplete="current-password" autocapitalize="none" required></label><button class="btn pri">Conectar</button></form>`
+const borrar = k => { (S.borrados ||= {})[k] = Date.now() }
+const cambioCfg = () => { S.cfgT = Date.now() }
 
 // ── Estado de pantalla ──
 const ui = { tab: 'hoy', dow: new Date().getDay(), ej: null, serie: 0, graf: null, nuevo: null, editDia: null }
@@ -129,7 +180,7 @@ function vHoy() {
         <span class="dato chico ${p.sube ? 'sube' : 'tenue'}">${!u ? 'Primera vez' : p.sube ? `↑ ${serieTxt(e, p.sets[0])}` : esc(ultimaTxt(u))}</span></div></li>`
     }).join('')}</ul>${instalar()}`
 }
-const instalar = () => esMovil ? '' : `<div class="nota chico"><b>Instálala antes de empezar</b><p>En iPhone: Compartir, “Agregar a inicio”. En Android: menú del navegador, “Instalar”. Usa siempre ese ícono: lo que anotes en el navegador puede no aparecer en la app instalada.</p></div>`
+const instalar = () => (nube.token ? '' : '<div class="nota chico"><b>Guarda tus datos en el servidor</b><p>Conéctate con tu clave para no perderlos.</p><button class="btn ancho" data-a="tab" data-v="rutina">Ir a conectar</button></div>') + (esMovil ? '' : `<div class="nota chico"><b>Instálala antes de empezar</b><p>En iPhone: Compartir, “Agregar a inicio”. En Android: menú del navegador, “Instalar”. Usa siempre ese ícono: lo que anotes en el navegador puede no aparecer en la app instalada.</p></div>`)
 
 // ── Pantalla: sesión ──
 function vSesion() {
@@ -215,7 +266,8 @@ function vRutina() {
     <button class="btn ancho" data-a="editar" data-v="-1">Agregar ejercicio</button>
     <h2>Ajustes</h2><label class="campo">Peso de la barra (kg)<input data-c="barra" inputmode="decimal" value="${L.num(S.barKg)}"></label>
     <label class="check"><input type="checkbox" data-c="sonido" ${S.sound ? 'checked' : ''}><span><b>Sonido al terminar el descanso</b><br><span class="tenue chico">Suena con la app abierta. En iPhone, quita el modo silencio.</span></span></label>
-    <h2>Respaldo</h2><p class="tenue">Tus datos están solo en este celular. ${S.backup ? `Último respaldo: ${corta(L.ymd(new Date(S.backup)))}.` : 'Aún no tienes un respaldo.'}</p>
+    <h2>Sincronización</h2><div id="nube">${vNube()}</div>
+    <h2>Respaldo</h2><p class="tenue">${nube.token ? '' : 'Tus datos están solo en este celular. '}${S.backup ? `Último respaldo: ${corta(L.ymd(new Date(S.backup)))}.` : 'Aún no tienes un respaldo.'}</p>
     <button class="btn ancho" data-a="exportar">Exportar respaldo</button><button class="btn ancho" data-a="importar">Restaurar un respaldo</button>
     <p class="tenue chico" style="margin-top:24px">Consulta a un médico antes de empezar si tienes alguna enfermedad o lesión, o si has bajado de peso sin buscarlo.</p>`
 }
@@ -330,7 +382,7 @@ function terminar() {
   S.sessions.push(a); S.active = null; S.timer = null
   ui.nuevo = a.dow; ui.dow = a.dow; ui.tab = 'hoy'; ui.ej = null
   guardar(); pantalla(); pintar(); scrollTo(0, 0)
-  const viejo = Date.now() - (S.backup || S.created) > 12096e5
+  const viejo = !nube.token && Date.now() - (S.backup || S.created) > 12096e5
   dialogo(`<h1 style="font-size:52px">Listo</h1><div class="cifras"><div><div class="cifra">${Math.max(1, Math.round((a.end - a.start) / 6e4))} min</div><span>duración</span></div><div><div class="cifra">${L.num(L.volumen(a), 0)} kg</div><span>movidos en total</span></div></div>
     ${rec.length ? `<h3>${rec.length === 1 ? 'Nuevo récord' : 'Nuevos récords'}</h3><ul class="lista">${rec.map(r => { const u = r.ex.kind !== 'corporal' ? 'kg' : r.ex.unit === 'seg' ? 's' : 'reps'; return `<li class="item"><b>${esc(r.ex.name)}</b><span class="sube">${L.num(r.antes)} a ${L.num(r.v)} ${u}</span></li>` }).join('')}</ul>` : ''}
     ${viejo ? '<p>Hace más de 2 semanas que no respaldas tus datos.</p><button class="btn ancho" data-a="exportar">Exportar respaldo</button>' : ''}<button class="btn pri ancho" data-a="cerrar">Cerrar</button>`)
@@ -394,7 +446,7 @@ const A = {
   descansar() { iniciarTimer('descanso', S.active.exs[ui.ej].rest, 'Descanso') },
   rest(v) {
     const e = S.active.exs[ui.ej]; e.rest = Math.max(15, e.rest + +v)
-    const def = diaDe(S.active.dow)?.exs.find(x => x.id === e.id); if (def) def.rest = e.rest
+    const def = diaDe(S.active.dow)?.exs.find(x => x.id === e.id); if (def) { def.rest = e.rest; cambioCfg() }
     guardar(); pintar()
   },
   mover(v) {
@@ -413,13 +465,15 @@ const A = {
     const s = S.sessions.find(x => x.id === v)
     dialogo(`<h3>${esc(s.name)}, ${corta(s.date)}</h3><ul class="lista">${s.exs.map(e => `<li style="padding:10px 0"><b>${esc(e.name)}</b><br><span class="tenue chico">${esc(ultimaTxt({ ex: e }))}</span></li>`).join('')}</ul><button class="btn pri ancho" data-a="cerrar">Cerrar</button><button class="link peligro" data-a="borrasesion" data-v="${s.id}">Borrar entrenamiento</button>`)
   },
-  borrasesion(v) { confirmar('¿Borrar este entrenamiento?', 'También saldrá de tus gráficos y récords.', 'Borrar entrenamiento', () => { S.sessions = S.sessions.filter(s => s.id !== v); guardar(); pintar() }) },
-  borrapeso(v) { S.body = S.body.filter(b => b.d !== v); guardar(); pintar() },
-  extra() { S.extra = !S.extra; guardar(); avisar(S.extra ? 'Agregado al plan de comidas.' : 'Extra quitado.'); pintar() },
+  borrasesion(v) { confirmar('¿Borrar este entrenamiento?', 'También saldrá de tus gráficos y récords.', 'Borrar entrenamiento', () => { borrar(`s:${v}`); S.sessions = S.sessions.filter(s => s.id !== v); guardar(); pintar() }) },
+  borrapeso(v) { borrar(`b:${v}`); S.body = S.body.filter(b => b.d !== v); guardar(); pintar() },
+  extra() { S.extra = !S.extra; cambioCfg(); guardar(); avisar(S.extra ? 'Agregado al plan de comidas.' : 'Extra quitado.'); pintar() },
   editar(v) { editor(+v) },
-  orden(v, k) { const l = diaDe(ui.editDia).exs, i = +v, j = i + +k; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; guardar(); pintar(); editor(j) },
-  quitar(v) { diaDe(ui.editDia).exs.splice(+v, 1); guardar(); $('#dlg').close(); pintar(); avisar('Ejercicio quitado. Su historial se conserva.') },
+  orden(v, k) { const l = diaDe(ui.editDia).exs, i = +v, j = i + +k; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; cambioCfg(); guardar(); pintar(); editor(j) },
+  quitar(v) { diaDe(ui.editDia).exs.splice(+v, 1); cambioCfg(); guardar(); $('#dlg').close(); pintar(); avisar('Ejercicio quitado. Su historial se conserva.') },
   exportar, importar() { $('#archivo').click() },
+  sync() { avisar('Sincronizando…'); sincronizar().then(() => avisar(nube.estado || 'Datos al día.')) },
+  desconectar() { confirmar('¿Desconectar este dispositivo?', 'Tus datos quedan aquí y en el servidor, pero dejarán de sincronizarse.', 'Desconectar', () => { nube.token = ''; nube.visto = null; persistir(); pintar() }) },
   cerrar() { $('#dlg').close() },
   confirmar() { $('#dlg').close(); alConfirmar?.(); alConfirmar = null },
 }
@@ -455,23 +509,29 @@ document.addEventListener('change', ev => {
   } else if (c === 'graf') { ui.graf = i.value; pintar() }
   else if (c === 'comida') {
     const k = L.ymd(), l = new Set(S.meals[k] || [])
-    i.checked ? l.add(i.value) : l.delete(i.value); S.meals[k] = [...l]; pintar(); $(`[data-c=comida][value=${i.value}]`)?.focus()
-  } else if (c === 'nombredia') { if (i.value.trim()) diaDe(ui.editDia).name = i.value.trim(); else i.value = diaDe(ui.editDia).name }
-  else if (c === 'barra') { const n = L.leerNum(i.value); if (n) S.barKg = n; i.value = L.num(S.barKg) }
+    i.checked ? l.add(i.value) : l.delete(i.value); S.meals[k] = [...l]; (S.mealsT ||= {})[k] = Date.now(); pintar(); $(`[data-c=comida][value=${i.value}]`)?.focus()
+  } else if (c === 'nombredia') { if (i.value.trim()) { diaDe(ui.editDia).name = i.value.trim(); cambioCfg() } else i.value = diaDe(ui.editDia).name }
+  else if (c === 'barra') { const n = L.leerNum(i.value); if (n) { S.barKg = n; cambioCfg() } i.value = L.num(S.barKg) }
   else if (c === 'sonido') S.sound = i.checked
   guardar()
 })
 document.addEventListener('focusin', ev => { if (ev.target.matches('.ajuste input')) ev.target.select() })
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('.ajuste input')) ev.target.blur() })
 
-document.addEventListener('submit', ev => {
+document.addEventListener('submit', async ev => {
   ev.preventDefault()
   const f = ev.target, d = Object.fromEntries(new FormData(f))
   if (f.dataset.f === 'peso') {
     const kg = L.leerNum(d.kg)
     if (!kg || kg < 30 || kg > 250) return avisar('Escribe un peso entre 30 y 250 kg.')
-    S.body = [...S.body.filter(b => b.d !== L.ymd()), { d: L.ymd(), kg }].sort((a, b) => a.d < b.d ? -1 : 1)
+    S.body = [...S.body.filter(b => b.d !== L.ymd()), { d: L.ymd(), kg, t: Date.now() }].sort((a, b) => a.d < b.d ? -1 : 1)
     guardar(); pintar(); return avisar('Peso guardado.')
+  }
+  if (f.dataset.f === 'clave') {
+    try { nube.token = (await pedir('entrar', { clave: d.clave })).token }
+    catch (e) { return avisar(e.code === 401 ? 'Clave incorrecta.' : 'No se pudo conectar. Revisa tu internet.') }
+    document.activeElement?.blur(); nube.estado = ''; persistir(); pintar(); await sincronizar(); pintar()
+    return avisar(nube.estado || 'Conectado. Tus datos están en el servidor.')
   }
   const n = k => L.leerNum(d[k]), i = +f.dataset.v, name = d.name.trim()
   const e = { name, sets: Math.round(n('sets')), min: Math.round(n('min')), max: Math.round(n('max')), rest: Math.round(n('rest')), step: n('step'), kind: d.kind, unit: d.unit }
@@ -483,7 +543,7 @@ document.addEventListener('submit', ev => {
   const todos = S.routine.flatMap(x => x.exs)
   if (i >= 0) { const id = dia.exs[i].id; dia.exs[i] = { ...e, id }; todos.forEach(x => { if (x.id === id) x.name = name }) }
   else dia.exs.push({ ...e, id: todos.find(x => x.name.toLowerCase() === name.toLowerCase())?.id || `ej-${Date.now()}` })
-  guardar(); $('#dlg').close(); pintar(); avisar('Ejercicio guardado.')
+  cambioCfg(); guardar(); $('#dlg').close(); pintar(); avisar('Ejercicio guardado.')
 })
 
 async function restaurar(i) {
@@ -492,8 +552,11 @@ async function restaurar(i) {
   let d
   try { d = JSON.parse(await f.text()) } catch { /* se avisa abajo */ }
   if (!L.respaldoValido(d)) return avisar('Ese archivo no es un respaldo de Mi rutina.')
-  confirmar('¿Restaurar este respaldo?', `Tiene ${d.sessions.length} entrenamientos y ${d.body.length} pesajes. Reemplaza todo lo que hay en este celular.`, 'Restaurar respaldo', () => {
-    S = { ...inicial(), ...d, active: null, timer: null }; ui.ej = null; ui.editDia = null; guardar(); pantalla(); pintar(); avisar('Respaldo restaurado.')
+  confirmar('¿Restaurar este respaldo?', `Tiene ${d.sessions.length} entrenamientos y ${d.body.length} pesajes. ${nube.token ? 'Se suma a lo que ya está en el servidor.' : 'Reemplaza todo lo que hay en este celular.'}`, 'Restaurar respaldo', () => {
+    const t = Date.now()
+    S = { ...inicial(), ...d, active: null, timer: null, cfgT: t }
+    // Marcados como recientes: si se habían borrado, vuelven
+    S.sessions.forEach(s => { s.m = t }); S.body.forEach(b => { b.t = t }); ui.ej = null; ui.editDia = null; guardar(); pantalla(); pintar(); avisar('Respaldo restaurado.')
   })
 }
 
@@ -514,17 +577,23 @@ document.addEventListener('pointermove', apuntar); document.addEventListener('po
 let diaVisto = L.ymd()
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !S) return
-  pantalla(); tic()
+  pantalla(); tic(); sincronizar()
   if (diaVisto !== L.ymd()) { diaVisto = L.ymd(); ui.dow = new Date().getDay(); pintar() }
 })
 
+window.addEventListener('online', () => { fallos = 0; sincronizar() })
 try {
-  S = { ...inicial(), ...await cargar() }
+  db = await abrir()
+  const guardado = await leer('estado')
+  S = { ...inicial(), ...guardado }
+  // Versión anterior sin fechas de cambio: una rutina ya editada gana a la de fábrica
+  if (guardado && !guardado.cfgT && JSON.stringify(S.routine) !== JSON.stringify(L.rutinaInicial())) S.cfgT = 1
+  nube.token = await leer('token') || ''
   if (S.active) abrirEj(Math.max(0, S.active.exs.findIndex(e => e.sets.some(s => !s.done))))
-  guardar(); pintar(); pantalla()
+  persistir(); pintar(); pantalla(); sincronizar()
   setInterval(tic, 200)
 } catch (e) {
   console.error(e)
   $('#app').innerHTML = '<h1>No se pudo abrir</h1><p style="margin-top:16px">El navegador no deja guardar datos. Sal del modo privado y vuelve a abrir la app.</p>'
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js', { scope: '/gym/' }).catch(() => {})
+if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('/gym/sw.js?v=4', { scope: '/gym/' }).catch(() => {})

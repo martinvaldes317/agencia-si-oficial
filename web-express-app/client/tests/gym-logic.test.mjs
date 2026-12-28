@@ -57,3 +57,21 @@ test('números, reloj y respaldo', () => {
   assert.equal(L.respaldoValido({ v: 1, routine: L.rutinaInicial(), sessions: [], body: [] }), true)
   assert.equal(L.respaldoValido({ v: 1, routine: [] }), false)
 })
+
+const est = o => ({ v: 1, routine: [], extra: false, barKg: 20, sessions: [], body: [], meals: {}, created: 1, ...o })
+const igual = (a, b) => { const r = L.fusionar(a, b); assert.deepEqual(r, L.fusionar(b, a)); assert.deepEqual(r, L.fusionar(r, r)); return r }
+test('fusionar: une entrenamientos y pesajes de dos celulares, respeta borrados', () => {
+  const s = (id, end) => ({ id, start: end - 1, end, exs: [] })
+  const r = igual(est({ sessions: [s('1', 10), s('2', 20)], body: [{ d: '2026-12-28', kg: 55, t: 5 }] }),
+    est({ sessions: [s('1', 10), s('3', 30)], borrados: { 's:2': 25 }, body: [{ d: '2026-12-28', kg: 56, t: 9 }, { d: '2026-12-29', kg: 55.5, t: 9 }] }))
+  assert.deepEqual(r.sessions.map(x => x.id), ['1', '3'])
+  assert.deepEqual(r.body.map(x => x.kg), [56, 55.5])
+  // restaurado después de borrar: vuelve
+  assert.equal(igual(est({ sessions: [{ ...s('2', 20), m: 40 }] }), est({ borrados: { 's:2': 25 } })).sessions.length, 1)
+})
+test('fusionar: gana la configuración y las comidas más recientes; el peso de ejemplo no contamina', () => {
+  const r = igual(est({ cfgT: 9, barKg: 15, meals: { d: ['a'] }, mealsT: { d: 3 }, body: [{ d: '2027-01-10', kg: 55, ejemplo: true }] }),
+    est({ cfgT: 4, meals: { d: [], e: ['z'] }, mealsT: { d: 8 }, body: [{ d: '2027-01-01', kg: 57 }] }))
+  assert.equal(r.barKg, 15); assert.deepEqual(r.meals, { d: [], e: ['z'] }); assert.deepEqual(r.body.map(x => x.kg), [57])
+  assert.equal(igual(est({ body: [{ d: 'x', kg: 55, ejemplo: true }] }), est({})).body.length, 1)
+})

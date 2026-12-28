@@ -174,3 +174,40 @@ export function respaldoValido(d) {
     d.sessions.every(s => typeof s.date === 'string' && Array.isArray(s.exs) && s.exs.every(e => Array.isArray(e.sets))) &&
     d.body.every(b => typeof b.d === 'string' && Number.isFinite(b.kg))
 }
+
+// ── Sincronización ──
+// Lo que viaja al servidor. El entrenamiento en curso y el temporizador son de cada celular.
+export const compartido = S => ({
+  v: 1, routine: S.routine, extra: S.extra, barKg: S.barKg, cfgT: S.cfgT || 0,
+  sessions: S.sessions, body: S.body, meals: S.meals, mealsT: S.mealsT || {},
+  borrados: S.borrados || {}, created: S.created,
+})
+// Une dos estados sin perder nada: fusionar(a, b) equivale a fusionar(b, a)
+export function fusionar(a, b) {
+  a = compartido(a); b = compartido(b)
+  const borrados = { ...a.borrados }
+  for (const [k, t] of Object.entries(b.borrados)) borrados[k] = Math.max(t, borrados[k] || 0)
+  const txt = x => JSON.stringify(x)
+  const gana = (x, y, tx, ty) => tx !== ty ? (tx > ty ? x : y) : (txt(x) >= txt(y) ? x : y)
+  const unir = (l1, l2, id, t, pre) => {
+    const m = new Map()
+    for (const x of [...l1, ...l2]) m.set(id(x), m.has(id(x)) ? gana(m.get(id(x)), x, t(m.get(id(x))), t(x)) : x)
+    return [...m.values()].filter(x => !(borrados[pre + id(x)] >= t(x)))
+  }
+  const tb = x => x.t || 0, ts = x => x.m || x.end || 0
+  // El peso de ejemplo de un celular nuevo no debe entrar si el otro lado ya tiene pesajes
+  const real = l => l.filter(x => !x.ejemplo), hay = real(a.body).length + real(b.body).length > 0
+  const cfg = gana(a, b, a.cfgT, b.cfgT)
+  const meals = {}, mealsT = {}
+  for (const d of [...new Set([...Object.keys(a.meals), ...Object.keys(b.meals)])].sort()) {
+    const ta = a.meals[d] ? a.mealsT[d] || 1 : 0, tz = b.meals[d] ? b.mealsT[d] || 1 : 0
+    meals[d] = gana(a.meals[d] || [], b.meals[d] || [], ta, tz); mealsT[d] = Math.max(ta, tz)
+  }
+  return {
+    v: 1, routine: cfg.routine, extra: cfg.extra, barKg: cfg.barKg, cfgT: cfg.cfgT,
+    sessions: unir(a.sessions, b.sessions, s => s.id, ts, 's:').sort((x, y) => x.start - y.start || (x.id < y.id ? -1 : 1)),
+    body: unir(hay ? real(a.body) : a.body, hay ? real(b.body) : b.body, x => x.d, tb, 'b:').sort((x, y) => x.d < y.d ? -1 : 1),
+    meals, mealsT, borrados: Object.fromEntries(Object.entries(borrados).sort((x, y) => x[0] < y[0] ? -1 : 1)),
+    created: Math.min(a.created, b.created),
+  }
+}

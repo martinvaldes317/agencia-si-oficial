@@ -1,6 +1,7 @@
-// Al cambiar cualquier archivo de /gym, sube VERSION para que los celulares lo reciban.
-const VERSION = 'gym-1'
-const ARCHIVOS = ['./', 'style.css', 'app.js', 'logic.js', 'numeros.woff2', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png']
+// Al cambiar cualquier archivo de /gym, sube VERSION aquí y los ?v= de
+// index.html y app.js (y este ARCHIVOS), para que los celulares y el CDN lo reciban.
+const VERSION = 'gym-4'
+const ARCHIVOS = ['./', 'style.css?v=2', 'app.js?v=4', 'logic.js?v=2', 'numeros.woff2', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png']
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION)
@@ -13,7 +14,7 @@ self.addEventListener('activate', e => e.waitUntil(
     .then(() => self.clients.claim())))
 
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope) || e.request.url.startsWith(self.registration.scope + 'api/')) return
   const req = e.request.mode === 'navigate' ? './' : e.request
   e.respondWith(caches.open(VERSION).then(c => c.match(req, { ignoreSearch: true })).then(r => r || fetch(e.request)))
 })

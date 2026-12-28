@@ -1,0 +1,9 @@
+# Entrega /gym/api a la app Node (código en web-express-app/gym-api, instalado fuera de public_html)
+PassengerEnabled on
+PassengerAppRoot /home/u686153167/domains/agenciasi.cl/gym-api
+PassengerAppType node
+PassengerNodejs /opt/alt/alt-nodejs22/root/bin/node
+PassengerStartupFile index.js
+PassengerBaseURI /gym/api
+PassengerRestartDir /home/u686153167/domains/agenciasi.cl/gym-api/tmp
+RewriteEngine Off

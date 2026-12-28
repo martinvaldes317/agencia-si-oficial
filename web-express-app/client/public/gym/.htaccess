@@ -1,0 +1,4 @@
+# Sin caché larga del CDN: la app ya guarda sus archivos en el celular (sw.js)
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>
