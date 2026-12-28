@@ -49,7 +49,7 @@ let tSync, sincronizando = false, otra = false, fallos = 0
 const foto = () => JSON.stringify(L.compartido(S))
 function programarSync() {
   if (!nube.token || foto() === nube.visto) return
-  clearTimeout(tSync); tSync = setTimeout(sincronizar, 2000)
+  clearTimeout(tSync); tSync = setTimeout(sincronizar, 1000)
 }
 async function pedir(ruta, datos, token) {
   const r = await fetch(`/gym/api/${ruta}`, {
@@ -94,7 +94,7 @@ async function sincronizar() {
 }
 const vNube = () => nube.token
   ? `<p>Conectado como <b>${esc(Nombre(S.usuario || 'martin'))}</b>.</p><p>${nube.estado || (nube.cuando ? `<span class="sube">✓ Guardado en el servidor</span> a las ${new Date(nube.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })}.` : 'Sincronizando…')}</p>
-    <button class="btn ancho" data-a="sync">Sincronizar ahora</button><button class="link peligro" data-a="desconectar">Salir o cambiar de persona</button>`
+    <p class="tenue chico">Se sincroniza sola en todos tus dispositivos.</p><button class="link peligro" data-a="desconectar">Salir o cambiar de persona</button>`
   : `<p class="tenue">${S.usuario ? `Estos son los datos de ${esc(Nombre(S.usuario))}. ` : ''}Con tu clave, los datos se guardan en el servidor y los ves en todos tus dispositivos. Cada persona tiene la suya.</p>
     <form data-f="clave" class="fila" style="align-items:end"><label class="campo" style="flex:1">Tu clave<input name="clave" type="password" autocomplete="current-password" autocapitalize="none" required></label><button class="btn pri">Conectar</button></form>`
 const borrar = k => { (S.borrados ||= {})[k] = Date.now() }
@@ -674,7 +674,6 @@ const A = {
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(foto4ig), download: foto4ig.name }); a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1e4); avisar('Imagen descargada. Súbela desde Instagram.')
   },
-  sync() { avisar('Sincronizando…'); sincronizar().then(() => avisar(nube.estado || 'Datos al día.')) },
   desconectar() { confirmar('¿Salir de esta cuenta?', 'Tus datos quedan guardados. Para volver, o para que entre otra persona, se escribe la clave.', 'Salir', () => { nube.token = ''; nube.visto = null; persistir(); pintar() }) },
   cerrar() { $('#dlg').close() },
   confirmar() { $('#dlg').close(); alConfirmar?.(); alConfirmar = null },
@@ -818,7 +817,9 @@ document.addEventListener('pointermove', apuntar); document.addEventListener('po
 // Al volver a la app: recupera la pantalla encendida, la hora y el día actual
 let diaVisto = L.ymd()
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !S) return
+  if (!S) return
+  // Al salir, sube de inmediato lo que falte
+  if (document.hidden) { if (nube.token && foto() !== nube.visto) sincronizar(); return }
   pantalla(); tic(); sincronizar()
   if (diaVisto !== L.ymd()) { diaVisto = L.ymd(); ui.dow = new Date().getDay(); pintar() }
 })
@@ -835,6 +836,8 @@ try {
   if (S.active) abrirEj(pendiente())
   persistir(); pintar(); pantalla(); sincronizar()
   setInterval(tic, 200)
+  // Trae lo anotado en otros dispositivos mientras la app está a la vista
+  setInterval(() => { if (!document.hidden && navigator.onLine && !sincronizando && !fallos) sincronizar() }, 20000)
   // Baja las fotos de la rutina con calma, para tenerlas en el gimnasio sin señal
   setTimeout(async () => {
     if (!navigator.serviceWorker?.controller) return
@@ -850,6 +853,6 @@ if (sw && (location.protocol === 'https:' || location.hostname === 'localhost'))
   let habia = !!sw.controller, lista = false
   const aplicar = () => { if (lista && !$('#dlg').open && !document.activeElement?.matches('input, select')) location.reload() }
   sw.addEventListener('controllerchange', () => { if (habia) { lista = true; aplicar() } habia = true })
-  const reg = sw.register('/gym/sw.js?v=13', { scope: '/gym/' }).catch(() => null)
+  const reg = sw.register('/gym/sw.js?v=14', { scope: '/gym/' }).catch(() => null)
   document.addEventListener('visibilitychange', () => { if (lista) aplicar(); else if (!document.hidden) reg.then(r => r?.update()).catch(() => {}) })
 }
