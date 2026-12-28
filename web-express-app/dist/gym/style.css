@@ -193,3 +193,35 @@ dialog:focus { outline: none }
 .semana { display: flex; align-items: center; gap: 16px; margin: 14px 0 }
 .semana .barra { flex: none; width: 129px; margin: 0 } .semana .hueco { fill: var(--linea); stroke: none }
 .semana .cifra { display: block; font-size: 24px } .semana + .racha { margin-top: 0 }
+
+/* Fuego */
+.llama { overflow: visible } .llama path { transform-box: fill-box; transform-origin: 50% 100% }
+.l1 { fill: #FF3D5E; animation: flama .9s ease-in-out infinite alternate; animation-delay: var(--r, 0s) }
+.l2 { fill: #FF9A2E; animation: flama .65s ease-in-out infinite alternate-reverse; animation-delay: var(--r, 0s) }
+.l3 { fill: #FFE98A; animation: flama .5s ease-in-out infinite alternate; animation-delay: var(--r, 0s) }
+@keyframes flama { 0% { transform: scale(1, .86) skewX(-5deg) } 50% { transform: scale(.93, 1.06) skewX(3deg) } 100% { transform: scale(1.04, .95) skewX(6deg) } }
+.fila > .llama { flex: none; width: 24px; height: 36px; transform: scale(var(--f, 1)); transform-origin: 50% 90%; filter: drop-shadow(0 0 7px rgb(255 110 50 / .75)) }
+.fila > .aviva { animation: avivar .8s cubic-bezier(.2, 1.4, .4, 1) }
+@keyframes avivar { 0% { transform: scale(var(--f)) } 35% { transform: scale(calc(var(--f) * 1.7)) } 100% { transform: scale(var(--f)) } }
+#crono.arde { overflow: visible }
+.fogata { position: absolute; inset: auto 0 100%; height: 60px; overflow: hidden; pointer-events: none; animation: prender .5s ease-out; transform-origin: bottom; mask-image: linear-gradient(transparent, #000 45%); -webkit-mask-image: linear-gradient(transparent, #000 45%) }
+@keyframes prender { from { transform: scaleY(0) } }
+.fogata .llama { position: absolute; bottom: -8px; width: 13%; opacity: .92 }
+.fogata i { position: absolute; bottom: 0; width: 3px; height: 3px; border-radius: 50%; background: #FFD98A; animation: chispa 2.4s linear infinite; animation-delay: var(--r) }
+@keyframes chispa { 0% { transform: translate(0, 0); opacity: 0 } 20% { opacity: 1 } 60% { transform: translate(7px, -34px) } 100% { transform: translate(-4px, -58px); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .fogata i { display: none } }
+
+/* Aviso de rutina nueva */
+#noti { position: fixed; z-index: 8; top: calc(env(safe-area-inset-top) + 10px); left: 0; right: 0; width: calc(100% - 20px); max-width: 540px; margin: 0 auto; border-radius: 16px; background: var(--alto); border: 1.5px solid var(--azul); box-shadow: 0 0 28px rgb(82 224 255 / .4), 0 12px 32px rgb(0 0 0 / .6); overflow: hidden; animation: notiEntra .7s cubic-bezier(.2, 1.35, .4, 1) }
+#noti.sale { animation: notiSale .26s ease-in forwards }
+@keyframes notiEntra { from { transform: translateY(-160%) scale(.92) } }
+@keyframes notiSale { to { transform: translateY(-160%); opacity: 0 } }
+#noti::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%); transform: translateX(-110%); animation: brillo 1.1s .55s ease-out }
+@keyframes brillo { to { transform: translateX(110%) } }
+#noti .cuerpo { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 48px 14px 16px; text-align: left }
+#noti .cuerpo > span { flex: 1; min-width: 0 } #noti b { display: block; line-height: 1.25; font-family: var(--num); font-size: 17px } #noti .chico { display: block; margin-top: 3px; line-height: 1.35; color: #C3CEEE }
+#noti .llama { flex: none; width: 36px; height: 54px; filter: drop-shadow(0 0 9px rgb(255 110 50 / .8)) }
+#noti .x { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; font-size: 24px; line-height: 1; color: #C3CEEE }
+.focos { display: flex; gap: 5px; margin-top: 9px } .focos i { flex: 1; max-width: 34px; padding: 3px 0; border-radius: 5px; background: var(--hoja); color: var(--tinta2); font-style: normal; font-size: 12px; font-weight: 700; text-align: center }
+.focos .on { background: var(--azul); color: var(--sobre-azul); animation: foco .4s calc(.7s + var(--i) * .14s) backwards }
+@keyframes foco { from { background: var(--hoja); color: var(--tinta2); transform: scale(.7) } 60% { transform: scale(1.18) } }

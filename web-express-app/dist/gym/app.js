@@ -1,4 +1,4 @@
-import * as L from './logic.js?v=6'
+import * as L from './logic.js?v=7'
 
 const $ = s => document.querySelector(s)
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -21,7 +21,8 @@ const leer = k => new Promise((ok, mal) => {
   const r = db.transaction('kv').objectStore('kv').get(k)
   r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error)
 })
-function guardar() { persistir(); programarSync() }
+let miCambio = false // la rutina se editó en este mismo celular
+function guardar() { if (miCambio) { S.rutinaVista = firma(); miCambio = false } persistir(); programarSync() }
 // Cada persona tiene su propio registro: en un celular compartido no se mezclan
 const clave = u => u && u !== 'martin' ? `estado:${u}` : 'estado'
 // El plan de comidas y la meta de peso son de Martin; para el resto no se muestran
@@ -98,7 +99,7 @@ const vNube = () => nube.token
   : `<p class="tenue">${S.usuario ? `Estos son los datos de ${esc(Nombre(S.usuario))}. ` : ''}Con tu clave, los datos se guardan en el servidor y los ves en todos tus dispositivos. Cada persona tiene la suya.</p>
     <form data-f="clave" class="fila" style="align-items:end"><label class="campo" style="flex:1">Tu clave<input name="clave" type="password" autocomplete="current-password" autocapitalize="none" required></label><button class="btn pri">Conectar</button></form>`
 const borrar = k => { (S.borrados ||= {})[k] = Date.now() }
-const cambioCfg = () => { S.cfgT = Date.now() }
+const cambioCfg = () => { S.cfgT = Date.now(); miCambio = true }
 
 const icono = d => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
 const ICONO = {
@@ -119,6 +120,30 @@ const esMovil = matchMedia('(display-mode: standalone)').matches || navigator.st
 
 let tAviso
 function avisar(t) { $('#aviso').textContent = t; clearTimeout(tAviso); tAviso = setTimeout(() => { $('#aviso').textContent = '' }, 4000) }
+
+// ── Aviso animado cuando llega una rutina nueva desde el servidor ──
+// Solo cuentan los días y ejercicios; lo que uno mismo edita en este celular no avisa (ver guardar)
+const firma = (r = S.routine) => JSON.stringify(r.map(d => [d.dow, d.name, d.exs.map(e => e.name)]))
+let tNoti
+function avisarRutina() {
+  if (nuevo() || S.active || $('#dlg').open || !$('#noti').hidden) return
+  const f = firma(), antes = S.rutinaVista
+  if (f === antes) return
+  S.rutinaVista = f; persistir()
+  // Primera vez en este celular: solo se anuncia la rutina que se le preparó a Laura
+  if (!antes && f !== firma(L.rutinaLaura())) return
+  const dias = S.routine.filter(d => d.exs.length), n = $('#noti')
+  n.innerHTML = `<button class="cuerpo" data-a="vernoti">${llama('--f:1')}<span><b>${S.usuario ? `${esc(Nombre(S.usuario))}, tu` : 'Tu'} rutina nueva está lista</b><span class="chico">${plural(dias.length, 'día', 'días')}, ${plural(dias.reduce((t, d) => t + d.exs.length, 0), 'ejercicio', 'ejercicios')}. Toca para verla.</span>
+    <span class="focos">${SEMANA.map(x => { const i = dias.findIndex(d => d.dow === x); return `<i class="${i < 0 ? '' : 'on'}" style="--i:${i}">${DIAS[x].slice(0, 2)}</i>` }).join('')}</span></span></button><button class="x" data-a="cerrarnoti" aria-label="Cerrar aviso">×</button>`
+  $('#aviso').textContent = ''
+  n.className = ''; n.hidden = false; navigator.vibrate?.([60, 60, 120])
+  clearTimeout(tNoti); tNoti = setTimeout(cerrarNoti, 12000)
+}
+function cerrarNoti() {
+  const n = $('#noti'); clearTimeout(tNoti)
+  if (n.hidden) return
+  n.className = 'sale'; setTimeout(() => { n.hidden = true; n.innerHTML = '' }, 260)
+}
 
 // ── Dibujos ──
 function barraSvg(porLado, titulo, W = 340) {
@@ -253,8 +278,14 @@ async function imagen(que) {
 let foto4ig = null
 
 // ── Textos de series ──
-const rango = e => `${e.sets.length ?? e.sets} × ${e.min === e.max ? e.min : `${e.min} a ${e.max}`}${e.unit === 'seg' ? ' s' : ''}`
-const serieTxt = (e, s) => e.kind === 'corporal' ? `${s.r}${e.unit === 'seg' ? ' s' : ' reps'}` : `${s.w == null ? '–' : L.num(s.w)} kg × ${s.r}`
+// El cardio se guarda en segundos, pero se muestra y se ajusta en minutos
+const cardio = e => e.unit === 'seg' && e.min >= 300
+const dur = s => s < 120 ? `${s} s` : s % 60 ? `${L.reloj(s)} min` : `${s / 60} min`
+const rango = e => {
+  const n = e.sets.length ?? e.sets, k = cardio(e) ? 60 : 1, r = e.min === e.max ? e.min / k : `${e.min / k} a ${e.max / k}`
+  return cardio(e) ? `${n > 1 ? `${n} × ` : ''}${r} min` : `${n} × ${r}${e.unit === 'seg' ? ' s' : ''}`
+}
+const serieTxt = (e, s) => e.kind === 'corporal' ? (e.unit === 'seg' ? dur(s.r) : `${s.r} reps`) : `${s.w == null ? '–' : L.num(s.w)} kg × ${s.r}`
 function ultimaTxt(u) {
   const h = L.hechas(u.ex)
   if (u.ex.kind === 'corporal') return h.map(s => serieTxt(u.ex, s)).join(', ')
@@ -316,12 +347,18 @@ function vHoy() {
 }
 const instalar = soloApp => (nube.token || soloApp ? '' : '<div class="nota chico"><b>Guarda tus datos en el servidor</b><p>Conéctate con tu clave para no perderlos.</p><button class="btn ancho" data-a="tab" data-v="ajustes">Ir a conectar</button></div>') + (esMovil ? '' : `<div class="nota chico"><b>Instálala antes de empezar</b><p>En iPhone: Compartir, “Agregar a inicio”. En Android: menú del navegador, “Instalar”. Usa siempre ese ícono: lo que anotes en el navegador puede no aparecer en la app instalada.</p></div>`)
 
+// ── Fuego: acompaña el entrenamiento y los descansos ──
+const LLAMA = 'M20 0C24 14 38 20 38 38C38 52 30 60 20 60C10 60 2 52 2 38C2 28 8 24 10 15C14 20 15 23 16 27C20 20 21 10 20 0Z'
+const llama = (estilo = '', clase = '') => `<svg class="llama ${clase}" style="${estilo}" viewBox="0 0 40 60" aria-hidden="true"><path class="l1" d="${LLAMA}"/><g transform="translate(6.6 19.8) scale(.67)"><path class="l2" d="${LLAMA}"/></g><g transform="translate(12 36) scale(.4)"><path class="l3" d="${LLAMA}"/></g></svg>`
+const fogata = () => `<div class="fogata" aria-hidden="true">${[30, 44, 36, 54, 40, 58, 42, 52, 34, 46, 30].map((h, i) => llama(`left:${i * 9.3 - 2}%;height:${h}px;--r:${-(i * 37 % 11) / 10}s`)).join('')}${[8, 23, 41, 58, 74, 90].map((x, i) => `<i style="left:${x}%;--r:${-i * .43}s"></i>`).join('')}</div>`
+
 // ── Pantalla: sesión ──
 function vSesion() {
   const a = S.active, tot = a.exs.reduce((n, e) => n + e.sets.length, 0), ok = a.exs.reduce((n, e) => n + L.hechas(e).length, 0)
-  const lista = e => L.hechas(e).length === e.sets.length
+  const lista = e => L.hechas(e).length === e.sets.length, aviva = ui.aviva
+  ui.aviva = false
   return `<div class="fila entre"><div><b>${esc(a.name)}</b><span class="tenue chico" style="display:block">${ok} de ${tot} series</span></div>
-      <div class="fila"><span class="cifra" id="reloj" aria-label="Tiempo de sesión"></span><button class="btn" data-a="terminar">Terminar</button></div></div>
+      <div class="fila" style="gap:8px">${llama(`--f:${(.7 + .5 * ok / tot).toFixed(2)}`, aviva ? 'aviva' : '')}<span class="cifra" id="reloj" aria-label="Tiempo de sesión"></span><button class="btn" data-a="terminar">Terminar</button></div></div>
     <progress max="${tot}" value="${ok}" aria-label="Series completadas"></progress>
     <div class="tira">${a.exs.map((e, i) => { const g = L.guia(e.name); return `<button data-a="abrir" data-v="${i}" aria-current="${i === ui.ej}" aria-label="${esc(e.name)}, ${L.hechas(e).length} de ${e.sets.length} series" class="${lista(e) ? 'ok' : ''}">${g ? `<img src="${g.fotos.at(-1)}" alt="">` : ''}<span>${lista(e) ? '✓' : `${L.hechas(e).length}/${e.sets.length}`}</span></button>` }).join('')}</div>
     ${ui.ej == null ? '<h1 style="margin-top:28px">Completo</h1><p style="margin-top:12px">Marcaste todas las series. Termina para guardar el entrenamiento, o toca un ejercicio para revisarlo.</p>' : vEjercicio(a.exs[ui.ej], !ok)}
@@ -333,12 +370,12 @@ function vEjercicio(e, primero) {
     <input id="in-${k}" data-c="${k}" inputmode="${k === 'w' ? 'decimal' : 'numeric'}" value="${v == null ? '' : L.num(v)}" placeholder="–" autocomplete="off" enterkeyhint="done">
     <div class="mm"><button data-a="mas" data-k="${k}" data-v="${-paso}" aria-label="Bajar ${et}">−</button><button data-a="mas" data-k="${k}" data-v="${paso}" aria-label="Subir ${et}">+</button></div></div>`
   return `<section class="abierto"><div class="fila entre"><h2>${esc(e.name)}</h2><button class="ver" data-a="guia" data-v="${esc(e.name)}">${ICONO.play}Ver cómo</button></div>
-    <p class="chico tenue">${rango(e)}. ${u ? `La última vez: ${esc(ultimaTxt(u))}` : 'Primera vez: elige un peso que te deje 1 a 3 repeticiones de sobra.'}</p>
+    <p class="chico tenue">${rango(e)}. ${u ? `La última vez: ${esc(ultimaTxt(u))}` : cardio(e) ? 'Ve a un ritmo en que puedas hablar en frases cortas.' : seg ? 'Para cuando pierdas la postura.' : e.kind === 'corporal' ? 'Primera vez: termina pudiendo hacer 1 a 3 más.' : 'Primera vez: elige un peso que te deje 1 a 3 repeticiones de sobra.'}</p>
     ${e.sube ? `<p class="chico sube">↑ Completaste el máximo la última vez: ${e.kind === 'asistido' ? 'te toca menos ayuda' : e.kind === 'corporal' ? 'te toca un poco más' : 'te toca subir de peso'}.</p>` : ''}
     ${primero ? '<button class="btn ancho" data-a="calentar">Calentar 8 min</button>' : ''}
-    <div class="fila entre cuantas"><span class="chico tenue">Series</span><span class="fila">${e.sets.length > 1 && !e.sets.at(-1).done ? '<button data-a="menosserie" aria-label="Quitar la última serie">−</button>' : ''}<button data-a="otraserie" aria-label="Agregar una serie">+</button></span></div>
+    <div class="fila entre cuantas" ${cardio(e) ? 'hidden' : ''}><span class="chico tenue">Series</span><span class="fila">${e.sets.length > 1 && !e.sets.at(-1).done ? '<button data-a="menosserie" aria-label="Quitar la última serie">−</button>' : ''}<button data-a="otraserie" aria-label="Agregar una serie">+</button></span></div>
     <div class="series">${e.sets.map((x, n) => `<button data-a="serie" data-v="${n}" class="${x.done ? 'ok' : ''}" aria-current="${n === j}" aria-label="Serie ${n + 1}, ${serieTxt(e, x)}${x.done ? ', hecha' : ''}">${x.done ? '✓ ' : ''}${serieTxt(e, x)}</button>`).join('')}</div>
-    <div class="ajustes ${e.kind === 'corporal' ? 'uno' : ''}">${e.kind === 'corporal' ? '' : ajuste('w', PESO_DE[e.kind], s.w, e.step)}${ajuste('r', seg ? 'segundos' : 'repeticiones', s.r, seg ? 5 : 1)}</div>
+    <div class="ajustes ${e.kind === 'corporal' ? 'uno' : ''}">${e.kind === 'corporal' ? '' : ajuste('w', PESO_DE[e.kind], s.w, e.step)}${ajuste('r', cardio(e) ? 'minutos' : seg ? 'segundos' : 'repeticiones', cardio(e) ? Math.round(s.r / 6) / 10 : s.r, cardio(e) ? 60 : seg ? 5 : 1)}</div>
     ${e.kind === 'barra' ? `<div id="discos">${barraPeso(s.w)}</div>` : ''}
     <div class="fila entre descanso"><button class="link" data-a="descansar">Descansar ahora</button>
       <span class="fila"><button class="link" data-a="rest" data-v="-15" aria-label="Quitar 15 segundos al descanso">−15 s</button><span class="chico">${L.reloj(e.rest)}</span><button class="link" data-a="rest" data-v="15" aria-label="Sumar 15 segundos al descanso">+15 s</button></span></div></section>`
@@ -364,7 +401,8 @@ function vProgreso() {
     <p class="tenue chico" style="margin-top:8px">Pésate 3 mañanas por semana.</p>
     ${S.body.length ? `<details><summary>Ver pesajes</summary><table><tr><th>Fecha</th><th>Peso</th><th></th></tr>${[...S.body].reverse().map(b => `<tr><td>${corta(b.d)}</td><td>${L.num(b.kg)} kg</td><td><button class="link peligro" data-a="borrapeso" data-v="${b.d}">Borrar</button></td></tr>`).join('')}</table></details>` : ''}`
   if (!ids.size) return `<h1>Progreso</h1>${cuerpo}${vSueno()}<h2>Fuerza</h2><p class="tenue">Termina tu primer entrenamiento y aquí verás cómo suben tus pesos.</p>`
-  const sr = L.serieDe(S.sessions, ui.graf), fin = sr.at(-1), k = fin.kind, u = k !== 'corporal' ? 'kg' : fin.unit === 'seg' ? 's' : 'reps'
+  const sr = L.serieDe(S.sessions, ui.graf), fin = sr.at(-1), k = fin.kind, enMin = k === 'corporal' && fin.unit === 'seg' && fin.v >= 300, u = k !== 'corporal' ? 'kg' : enMin ? 'min' : fin.unit === 'seg' ? 's' : 'reps'
+  if (enMin) sr.forEach(x => { x.v = Math.round(x.v / 6) / 10 })
   const vs = sr.map(x => x.v), mejor = k === 'asistido' ? Math.min(...vs) : Math.max(...vs), rms = sr.map(x => x.rm).filter(Boolean)
   return `<h1>Progreso</h1><h2 style="margin-top:20px">Fuerza</h2>
     <select class="sel" data-c="graf" aria-label="Ejercicio">${[...ids].map(([id, n]) => `<option value="${esc(id)}" ${id === ui.graf ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
@@ -421,7 +459,7 @@ function pintar() {
   const t = $('.tira'), ta = $('.tira [aria-current=true]')
   if (ta) t.scrollLeft = ta.offsetLeft - (t.clientWidth - ta.offsetWidth) / 2
   if (f) document.querySelector(f)?.focus({ preventScroll: true })
-  pintarCrono(); tic()
+  pintarCrono(); tic(); avisarRutina()
 }
 
 // ── Temporizador (por hora de término: sobrevive a recargas y pantalla apagada) ──
@@ -434,11 +472,11 @@ function parar() { S.timer = null; guardar(); pintarCrono() }
 function pintarCrono() {
   const t = S.timer, c = $('#crono'), a = S.active, corre = t && !t.sonado
   if (nuevo()) { c.hidden = true; c.innerHTML = ''; return }
-  c.className = corre ? '' : t ? 'accion fin' : 'accion'
+  c.className = corre ? 'arde' : t ? 'accion fin' : 'accion'
   if (corre) {
     const botones = t.kind === 'plancha' ? '<button data-a="soltar">Parar</button>'
       : '<button data-a="mover" data-v="-15" aria-label="Quitar 15 segundos">−15</button><button data-a="mover" data-v="15" aria-label="Sumar 15 segundos">+15</button><button data-a="saltar">Saltar</button>'
-    c.innerHTML = `<div class="avance"></div><div class="dentro"><div><p id="cl"></p><div class="cifra" id="cn"></div></div><div class="fila" style="gap:8px">${botones}</div></div>`
+    c.innerHTML = `${fogata()}<div class="avance"></div><div class="dentro"><div><p id="cl"></p><div class="cifra" id="cn"></div></div><div class="fila" style="gap:8px">${botones}</div></div>`
     c.hidden = false
     return
   }
@@ -449,7 +487,7 @@ function pintarCrono() {
   else if (a) {
     const e = a.exs[ui.ej], j = Math.min(ui.serie, e.sets.length - 1), s = e.sets[j]
     h = s.done ? `<button class="btn grande" data-a="lista">Desmarcar serie ${j + 1}</button>`
-      : e.unit === 'seg' ? `${btn('aguantar', `Cronometrar ${s.r} s`)}<button class="btn grande" data-a="lista" style="flex:0 0 auto">Ya la hice</button>` : btn('lista', `Serie ${j + 1} lista`)
+      : e.unit === 'seg' ? `${btn('aguantar', `Cronometrar ${dur(s.r)}`)}<button class="btn grande" data-a="lista" style="flex:0 0 auto">${cardio(e) ? 'Ya lo hice' : 'Ya la hice'}</button>` : btn('lista', `Serie ${j + 1} lista`)
   } else if (ui.tab === 'hoy' && d?.exs.length && !hechasSemana().has(ui.dow)) h = btn('empezar', 'Empezar entrenamiento')
   c.hidden = !h
   c.innerHTML = `${t ? '<p id="cl"></p>' : ''}<div class="dentro">${h}</div>`
@@ -514,7 +552,7 @@ function marcar() {
   if (s.done) { s.done = false; delete s.t; guardar(); return pintar() }
   if (e.kind !== 'corporal' && s.w == null) { avisar('Escribe el peso de esta serie.'); $('#in-w')?.focus(); return }
   if (!s.r) { avisar('Escribe las repeticiones.'); $('#in-r')?.focus(); return }
-  s.done = true; s.t = Date.now()
+  ui.aviva = true; s.done = true; s.t = Date.now()
   // El peso de la primera serie se copia a las que aún no tienen
   e.sets.forEach(x => { if (!x.done && x.w == null) x.w = s.w })
   const sig = e.sets.findIndex(x => !x.done), falta = S.active.exs.some(x => x.sets.some(y => !y.done))
@@ -544,7 +582,7 @@ function terminar() {
   const nuevos = misPremios().filter(p => p.listo && !tenia.has(p.id)), r = miRacha()
   dialogo(`<h1>Listo</h1><div class="cifras"><div><div class="cifra">${Math.max(1, Math.round((a.end - a.start) / 6e4))} min</div><span>duración</span></div><div><div class="cifra">${L.num(L.volumen(a), 0)} kg</div><span>movidos en total</span></div><div><div class="cifra">${r.dias}</div><span>de racha</span></div></div>
     ${nuevos.length ? `<h3>${nuevos.length === 1 ? 'Ganaste un premio' : `Ganaste ${nuevos.length} premios`}</h3><ul class="medallas">${nuevos.map(p => `<li><button data-a="compartir" data-v="${p.id}" aria-label="Compartir ${p.name}">${discoSvg(p)}<b>${p.name}</b></button></li>`).join('')}</ul>` : ''}
-    ${rec.length ? `<h3>${rec.length === 1 ? 'Nuevo récord' : 'Nuevos récords'}</h3><ul class="lista">${rec.map(r => { const u = r.ex.kind !== 'corporal' ? 'kg' : r.ex.unit === 'seg' ? 's' : 'reps'; return `<li class="item"><b>${esc(r.ex.name)}</b><span class="sube">${L.num(r.antes)} a ${L.num(r.v)} ${u}</span></li>` }).join('')}</ul>` : ''}
+    ${rec.length ? `<h3>${rec.length === 1 ? 'Nuevo récord' : 'Nuevos récords'}</h3><ul class="lista">${rec.map(r => { const m = r.v >= 300 && r.ex.unit === 'seg', u = r.ex.kind !== 'corporal' ? 'kg' : m ? 'min' : r.ex.unit === 'seg' ? 's' : 'reps', f = x => L.num(m ? Math.round(x / 6) / 10 : x); return `<li class="item"><b>${esc(r.ex.name)}</b><span class="sube">${f(r.antes)} a ${f(r.v)} ${u}</span></li>` }).join('')}</ul>` : ''}
     <button class="btn ancho" data-a="compartir" data-v="sesion:${a.id}">Compartir entrenamiento</button>
     ${viejo ? '<p>Hace más de 2 semanas que no respaldas tus datos.</p><button class="btn ancho" data-a="exportar">Exportar respaldo</button>' : ''}<button class="btn pri ancho" data-a="cerrar">Cerrar</button>`)
 }
@@ -560,7 +598,7 @@ async function entrar({ token, usuario }) {
   if (!conPlan()) S.body = S.body.filter(b => !b.ejemplo)
   nube.token = token; nube.estado = ''; nube.visto = null; nube.cuando = null
   persistir(); pantalla(); pintar(); await sincronizar(); pintar()
-  avisar(nube.estado || `Hola, ${Nombre(usuario)}. Tus datos están en el servidor.`)
+  if (nube.estado || $('#noti').hidden) avisar(nube.estado || `Hola, ${Nombre(usuario)}. Tus datos están en el servidor.`)
 }
 
 // ── Diálogos ──
@@ -618,7 +656,7 @@ const A = {
     guardar(); pintar()
   },
   lista() { marcar() },
-  aguantar() { const s = S.active.exs[ui.ej].sets[ui.serie]; iniciarTimer('plancha', s.r, 'Aguanta', { end: Date.now() + (s.r + 5) * 1000, ej: ui.ej, serie: ui.serie }) },
+  aguantar() { const s = S.active.exs[ui.ej].sets[ui.serie]; iniciarTimer('plancha', s.r, cardio(S.active.exs[ui.ej]) ? 'Cardio' : 'Aguanta', { end: Date.now() + (s.r + 5) * 1000, ej: ui.ej, serie: ui.serie }) },
   soltar() { const t = S.timer; completarPlancha(Math.floor(t.total - (t.end - Date.now()) / 1000)) },
   descansar() { iniciarTimer('descanso', S.active.exs[ui.ej].rest, 'Descanso') },
   rest(v) {
@@ -645,6 +683,8 @@ const A = {
   borrasesion(v) { confirmar('¿Borrar este entrenamiento?', 'También saldrá de tus gráficos y récords.', 'Borrar entrenamiento', () => { borrar(`s:${v}`); S.sessions = S.sessions.filter(s => s.id !== v); guardar(); pintar() }) },
   sueno(v) { formSueno(v) },
   borrasueno(v) { borrar(`n:${v}`); S.sueno = S.sueno.filter(n => n.d !== v); guardar(); pintar() },
+  vernoti() { cerrarNoti(); A.tab('rutina') },
+  cerrarnoti() { cerrarNoti() },
   borrapeso(v) { borrar(`b:${v}`); S.body = S.body.filter(b => b.d !== v); guardar(); pintar() },
   extra() { S.extra = !S.extra; cambioCfg(); guardar(); avisar(S.extra ? 'Agregado al plan de comidas.' : 'Extra quitado.'); pintar() },
   editar(v) { editor(+v) },
@@ -697,7 +737,7 @@ function refrescar() {
   const s = e.sets[ui.serie]
   if ($('#discos')) $('#discos').innerHTML = barraPeso(s.w)
   e.sets.forEach((x, k) => { if (!x.done) document.querySelector(`.series [data-v="${k}"]`).textContent = serieTxt(e, x) })
-  if ($('[data-a=aguantar]')) $('[data-a=aguantar]').textContent = `Cronometrar ${s.r} s`
+  if ($('[data-a=aguantar]')) $('[data-a=aguantar]').textContent = `Cronometrar ${dur(s.r)}`
 }
 // Mantener apretado − o + repite el cambio
 document.addEventListener('pointerdown', ev => {
@@ -726,8 +766,8 @@ document.addEventListener('change', ev => {
   if (!c) return
   if (c === 'w' || c === 'r') {
     const e = S.active.exs[ui.ej], s = e.sets[ui.serie], n = L.leerNum(i.value), antes = s[c]
-    if (n == null || (c === 'r' && n < 1)) { i.value = antes == null ? '' : L.num(antes); return }
-    s[c] = c === 'r' ? Math.round(n) : n
+    if (n == null || (c === 'r' && n < 1)) { i.value = antes == null ? '' : L.num(c === 'r' && cardio(e) ? Math.round(antes / 6) / 10 : antes); return }
+    s[c] = c === 'r' ? Math.round(cardio(e) ? n * 60 : n) : n
     if (c === 'w') arrastrar(e, antes, n)
     // Esperar: si algo cambia de alto ahora, el botón se corre y se pierde el toque
     clearTimeout(tRefresco); tRefresco = setTimeout(refrescar, 350)
@@ -853,6 +893,6 @@ if (sw && (location.protocol === 'https:' || location.hostname === 'localhost'))
   let habia = !!sw.controller, lista = false
   const aplicar = () => { if (lista && !$('#dlg').open && !document.activeElement?.matches('input, select')) location.reload() }
   sw.addEventListener('controllerchange', () => { if (habia) { lista = true; aplicar() } habia = true })
-  const reg = sw.register('/gym/sw.js?v=14', { scope: '/gym/' }).catch(() => null)
+  const reg = sw.register('/gym/sw.js?v=16', { scope: '/gym/' }).catch(() => null)
   document.addEventListener('visibilitychange', () => { if (lista) aplicar(); else if (!document.hidden) reg.then(r => r?.update()).catch(() => {}) })
 }

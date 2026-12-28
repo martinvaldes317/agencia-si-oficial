@@ -96,6 +96,48 @@ export function ultimaVez(sessions, id, dow) {
   return s ? { date: s.date, ex: conEj(s, id) } : null
 }
 
+// Rutina de Laura: bajar de peso y fortalecer el abdomen, lunes a viernes. Fuerza de cuerpo
+// completo, abdomen a diario y cardio al final. Vive en su cuenta del servidor, donde se puede editar.
+export function rutinaLaura() {
+  const F = { rest: 75 }, A = { rest: 45 }, seg = { unit: 'seg', rest: 45 }
+  const cardio = (id, name, min, max) => ej(id, name, 1, min * 60, max * 60, 'corporal', { unit: 'seg', rest: 60 })
+  return [
+    { dow: 1, name: 'Piernas y abdomen', exs: [
+      ej('goblet', 'Sentadilla goblet', 3, 10, 12, 'mancuerna', F),
+      ej('prensa', 'Prensa', 3, 12, 15, 'maquina', F),
+      ej('curl-femoral', 'Curl femoral', 3, 12, 15, 'maquina', F),
+      ej('plancha', 'Plancha', 3, 20, 45, 'corporal', seg),
+      ej('crunch-inverso', 'Crunch inverso', 3, 10, 15, 'corporal', A),
+      cardio('caminata', 'Caminata inclinada', 20, 30)] },
+    { dow: 2, name: 'Torso y abdomen', exs: [
+      ej('jalon', 'Jalón al pecho', 3, 10, 12, 'maquina', F),
+      ej('press-inclinado', 'Press inclinado con mancuernas', 3, 10, 12, 'mancuerna', { ...F, step: 1 }),
+      ej('remo-polea', 'Remo en polea', 3, 10, 12, 'maquina', F),
+      ej('laterales', 'Elevaciones laterales', 2, 12, 15, 'mancuerna', { rest: 60, step: 1 }),
+      ej('dead-bug', 'Dead bug (por lado)', 3, 8, 12, 'corporal', A),
+      cardio('bicicleta', 'Bicicleta estática', 20, 30)] },
+    { dow: 3, name: 'Cardio y abdomen', exs: [
+      ej('plancha', 'Plancha', 3, 20, 45, 'corporal', seg),
+      ej('crunch-bicicleta', 'Crunch bicicleta (por lado)', 3, 10, 15, 'corporal', A),
+      ej('plancha-lateral', 'Plancha lateral', 4, 15, 30, 'corporal', seg),
+      cardio('caminata', 'Caminata inclinada', 30, 40)] },
+    { dow: 4, name: 'Glúteos y abdomen', exs: [
+      ej('hip-thrust', 'Hip thrust', 3, 10, 12, 'barra', F),
+      ej('zancadas', 'Zancadas (por pierna)', 3, 8, 12, 'mancuerna', { ...F, step: 1 }),
+      ej('ext-cuadriceps', 'Extensión de cuádriceps', 3, 12, 15, 'maquina', F),
+      ej('abs-polea', 'Abdominales en polea', 3, 12, 15, 'maquina', { rest: 60 }),
+      ej('plancha-lateral', 'Plancha lateral', 4, 15, 30, 'corporal', seg),
+      cardio('eliptica', 'Elíptica', 20, 30)] },
+    { dow: 5, name: 'Cuerpo completo', exs: [
+      ej('goblet', 'Sentadilla goblet', 3, 10, 12, 'mancuerna', F),
+      ej('remo-mancuerna', 'Remo con mancuerna', 3, 10, 12, 'mancuerna', F),
+      ej('aperturas', 'Aperturas en máquina', 2, 12, 15, 'maquina', F),
+      ej('dead-bug', 'Dead bug (por lado)', 3, 8, 12, 'corporal', A),
+      ej('crunch-inverso', 'Crunch inverso', 3, 10, 15, 'corporal', A),
+      cardio('bicicleta', 'Bicicleta estática', 20, 30)] },
+  ]
+}
+
 export function planificar(def, last) {
   const n = def.sets
   const vacio = (w, r) => Array.from({ length: n }, () => ({ w, r, done: false }))
@@ -105,7 +147,7 @@ export function planificar(def, last) {
   if (def.kind === 'corporal') {
     const base = Math.min(...h.map(s => s.r))
     return completo
-      ? { sube: true, sets: vacio(null, base + (def.unit === 'seg' ? 5 : 1)) }
+      ? { sube: true, sets: vacio(null, base + (def.unit !== 'seg' ? 1 : def.min >= 300 ? 60 : 5)) }
       : { sube: false, sets: vacio(null, Math.max(base, def.min)) }
   }
   if (completo) {
@@ -275,6 +317,14 @@ export function premios(sessions, hoy, plan) {
 // ── Guía de cada ejercicio: fotos en fotos/<id>-0.jpg y -1.jpg (free-exercise-db, dominio público) ──
 // Se busca por nombre y no por id: si alguien renombra un ejercicio, no debe quedar la foto de otro.
 const GUIAS = {
+  'goblet': 'Sostén la mancuerna pegada al pecho. Baja como si te sentaras, con el torso derecho y los talones apoyados, y sube apretando los glúteos.',
+  'dead-bug': 'Boca arriba, brazos al techo y rodillas a 90 grados. Baja a la vez un brazo y la pierna contraria, botando el aire. La espalda baja no se despega del suelo.',
+  'plancha-lateral': 'Codo bajo el hombro y cuerpo en línea. Sube la cadera y mantén. Haz una serie por lado, alternando. Si cuesta mucho, apoya las rodillas.',
+  'crunch-inverso': 'Boca arriba con las rodillas flexionadas. Lleva las rodillas al pecho despegando apenas la cadera con el abdomen, y baja lento, sin impulso.',
+  'crunch-bicicleta': 'Lleva el codo hacia la rodilla contraria mientras estiras la otra pierna. Hazlo lento y no tires del cuello con las manos.',
+  'caminata': 'Camina rápido con 3 a 8 % de inclinación, sin colgarte de las barras. Debes poder hablar en frases cortas. Los últimos 2 minutos, baja el ritmo.',
+  'bicicleta': 'Ajusta el sillín para que la rodilla quede casi estirada abajo. Pedalea a un ritmo en que puedas hablar en frases cortas. Los últimos 2 minutos, baja el ritmo.',
+  'eliptica': 'Espalda derecha y pies apoyados completos. Empuja y tira también con los brazos, a un ritmo en que puedas hablar en frases cortas. Los últimos 2 minutos, baja el ritmo.',
   'press-banca': 'Hombros atrás y abajo, pies firmes. Baja la barra controlada hasta la mitad del pecho y empuja. Pide ayuda o usa topes si vas pesado.',
   'remo-barra': 'Inclina el torso con la espalda recta. Lleva la barra hacia el ombligo juntando los omóplatos, sin balancearte.',
   'press-militar': 'Aprieta abdomen y glúteos. Empuja la barra desde los hombros hasta estirar los brazos, sin arquear la espalda baja.',
@@ -304,6 +354,14 @@ const GUIAS = {
 }
 // Videos de YouTube (reproductor oficial). Si uno desaparece, basta cambiar su código aquí.
 const VIDEOS = {
+  'goblet': '5HHITKuLxUs',
+  'dead-bug': 'jdiE9CQDebo',
+  'plancha-lateral': '_pC85gFwcmU',
+  'crunch-inverso': 'mzeKszLNGEQ',
+  'crunch-bicicleta': '1we3bh9uhqY',
+  'caminata': '9ccVxEvWtpA',
+  'bicicleta': 'zaUWNvgelAU',
+  'eliptica': '8UjgH8RH608',
   'press-banca': 'TAH8RxOS0VI',
   'remo-barra': '3uiWjik2yEQ',
   'press-militar': 'xM2FGQuhZAY',
@@ -332,7 +390,7 @@ const VIDEOS = {
   'abs-polea': 'ui3iEsYbXtI',
 }
 const plano = t => t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-const POR_NOMBRE = new Map(rutinaInicial().flatMap(d => d.exs).map(e => [plano(e.name), e.id]))
+const POR_NOMBRE = new Map([...rutinaInicial(), ...rutinaLaura()].flatMap(d => d.exs).map(e => [plano(e.name), e.id]))
 export function guia(name) {
   const id = POR_NOMBRE.get(plano(name))
   return id ? { id, texto: GUIAS[id], video: VIDEOS[id], fotos: (id === 'plancha' ? [0] : [0, 1]).map(n => `/gym/fotos/${id}-${n}.jpg`) } : null
