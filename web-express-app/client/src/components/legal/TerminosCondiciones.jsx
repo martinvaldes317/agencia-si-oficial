@@ -21,12 +21,13 @@ export default function TerminosCondiciones() {
           <li>3 correos electrónicos corporativos.</li>
           <li>Formulario de contacto, botón de WhatsApp e integración con Google Maps.</li>
           <li>Configuración básica para indexación en Google.</li>
+          <li>Hasta 3 rondas de correcciones sobre el diseño propuesto. Las correcciones adicionales se cotizan por separado.</li>
         </ul>
       </Section>
 
       <Section title="3. Precio">
         <p>
-          El sitio web tiene un único valor de $74.990 + IVA, contratado completando el formulario y pagando
+          El sitio web tiene un único valor de $99.990 + IVA, contratado completando el formulario y pagando
           directamente en el sitio. Para iniciar el proyecto se solicita el pago de un abono del 50% del total
           (IVA incluido); el 50% restante se paga al finalizar el sitio web.
         </p>
@@ -35,7 +36,7 @@ export default function TerminosCondiciones() {
       <Section title="4. Adicionales">
         <ul style={{ paddingLeft: 20 }}>
           <li><strong>Secciones adicionales</strong>: $9.990 + IVA por cada sección por sobre las 5 incluidas.</li>
-          <li><strong>Tienda online</strong>: $25.990 + IVA adicionales. Incluye carro de compras, catálogo, carga
+          <li><strong>Tienda online</strong>: $150.000 + IVA adicionales. Incluye carro de compras, catálogo, carga
             inicial de hasta 25 productos e integración con Mercado Pago. Requiere que el comercio tenga (o cree)
             su propia cuenta de Mercado Pago — AgenciaSI no procesa ni recibe los pagos del comercio.</li>
           <li>Funcionalidades no descritas en estos términos pueden cotizarse por separado.</li>
@@ -61,8 +62,10 @@ export default function TerminosCondiciones() {
 
       <Section title="7. Dominio y hosting">
         <p>
-          El dominio .CL y el hosting están incluidos sin costo durante el primer año. Antes del vencimiento, te
-          informaremos el costo de renovación para que decidas si continuar con nosotros. Si ya cuentas con un
+          El dominio .CL y el hosting están incluidos sin costo durante el primer año. Desde el
+          segundo año, la renovación es opcional y cuesta $79.990 + IVA al año: incluye dominio .CL, hosting,
+          respaldos y cambios menores de texto e imágenes. Te avisaremos antes del vencimiento para que decidas
+          si continuar con nosotros; no se renueva ni se cobra de forma automática. Si ya cuentas con un
           dominio propio, coordinaremos su conexión sin necesidad de que nos compartas contraseñas o credenciales
           sensibles durante la contratación.
         </p>
@@ -70,9 +73,10 @@ export default function TerminosCondiciones() {
 
       <Section title="8. Cancelación y reembolsos">
         <p>
-          Puedes solicitar el reembolso completo de tu pago si aún no has aprobado el diseño propuesto. Una vez
-          aprobado el diseño y comenzado el desarrollo, el proyecto se completa según lo contratado y no
-          procederán reembolsos, salvo que exista un incumplimiento grave de nuestra parte. Para solicitar una
+          Puedes solicitar el reembolso completo de tu pago hasta que te entreguemos la primera propuesta de
+          diseño. Desde esa entrega, el abono cubre el trabajo de diseño ya realizado y no es reembolsable,
+          salvo que exista un incumplimiento de nuestra parte y sin perjuicio de los derechos que te otorga la
+          Ley N° 19.496. Para solicitar una
           cancelación, escríbenos a <a href="mailto:contacto@agenciasi.cl">contacto@agenciasi.cl</a>.
         </p>
       </Section>

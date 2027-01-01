@@ -93,6 +93,33 @@ export const SERVICIOS = {
       { name: 'MOVERSER', url: 'https://moverserstudio.com', tag: 'Plataforma de membresía', desc: 'Biblioteca de clases online de Pilates, movilidad, flexibilidad y danza, con membresía de acceso ilimitado.' },
     ],
   },
+  'salud-y-bienestar': {
+    slug: 'salud-y-bienestar',
+    kicker: 'Salud y bienestar',
+    name: 'Sistemas para Salud y Bienestar',
+    h1: 'Sistemas para centros de salud y bienestar',
+    sub: 'Ordenamos fichas, horas, pagos y contenido online en un sistema propio, para que tu equipo dedique menos tiempo a lo administrativo.',
+    metaTitle: 'Sistemas para Centros de Salud y Bienestar Chile | AgenciaSI',
+    metaDescription: 'Sistemas a medida para psicólogos, terapeutas y centros de salud y bienestar en Chile: fichas, agenda, recordatorios, contenido online y reportes.',
+    problems: [
+      { title: 'Fichas en papel o archivos sueltos', desc: 'El historial de cada persona queda repartido y cuesta encontrarlo cuando se necesita.' },
+      { title: 'Horas coordinadas por WhatsApp', desc: 'Confirmar, recordar y reagendar se hace a mano, mensaje por mensaje.' },
+      { title: 'Cursos y clases difíciles de administrar', desc: 'Los accesos, pagos y materiales se entregan uno por uno.' },
+    ],
+    includes: [
+      'Fichas e historiales digitales', 'Agenda y reservas', 'Confirmaciones y recordatorios', 'Accesos por usuario y perfil',
+      'Cursos, talleres y membresías online', 'Pagos y reportes',
+    ],
+    approach: {
+      title: 'Partimos por lo que más tiempo te quita',
+      desc: 'Revisamos cómo trabaja tu equipo y definimos el alcance, el plazo y el precio por escrito antes de empezar. Puedes partir con un solo módulo y crecer después.',
+    },
+    cases: [
+      { name: 'Consonancia', url: 'https://consonancia.cl', tag: 'Software para psicólogos', desc: 'Solución digital para psicólogos, pensada para el manejo de historiales clínicos.' },
+      { name: 'Espacio CEA', url: 'https://espaciocea.com', tag: 'Plataforma web', desc: 'Plataforma de un centro de intervención virtual especializado en Análisis Aplicado de la Conducta, con capacitaciones y acceso para usuarios.' },
+      { name: 'MOVERSER', url: 'https://moverserstudio.com', tag: 'Plataforma de membresía', desc: 'Biblioteca de clases online de Pilates, movilidad, flexibilidad y danza, con membresía de acceso ilimitado.' },
+    ],
+  },
   'automatizacion-de-procesos': {
     slug: 'automatizacion-de-procesos',
     kicker: 'Automatización de procesos',

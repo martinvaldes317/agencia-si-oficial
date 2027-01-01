@@ -50,8 +50,8 @@ export const LIGHT_T = {
 }
 
 export const WA_BASE = 'https://wa.me/56932930812?text='
-export const PRICE_SITE     = 74990
-export const PRICE_STORE    = 25990
+export const PRICE_SITE     = 99990
+export const PRICE_STORE    = 150000
 export const SECTIONS_INCLUDED    = 5
 export const PRICE_EXTRA_SECTION  = 9990
 
@@ -130,18 +130,20 @@ const PASOS = [
 ]
 
 const FAQS = [
-  { q: '¿Cuál es el precio?', a: 'El sitio web profesional cuesta $74.990 + IVA ($89.238 con IVA incluido), con dominio .CL y hosting por 1 año incluidos. Es un único valor, sin modalidades ni cobros ocultos.' },
+  { q: '¿Cuál es el precio?', a: 'El sitio web profesional cuesta $99.990 + IVA ($118.988 con IVA incluido), con dominio .CL y hosting por 1 año incluidos. Es un único valor, sin modalidades ni cobros ocultos.' },
   { q: '¿Cuánto debo pagar para comenzar?', a: 'Solo el 50% del valor total como abono para iniciar tu proyecto. El 50% restante se paga al finalizar el sitio web.' },
   { q: '¿Cuánto demora mi sitio web?', a: 'El plazo depende de cada proyecto y de la rapidez con que nos entregues tu información. Antes de comenzar te confirmamos un plazo estimado por escrito, y nos comprometemos a cumplirlo.' },
   { q: '¿El dominio está incluido?', a: 'Sí. Incluye un dominio .CL durante el primer año.' },
   { q: '¿El hosting está incluido?', a: 'Sí. El hosting está incluido durante el primer año.' },
+  { q: '¿Cuántas correcciones incluye?', a: 'Incluye hasta 3 rondas de correcciones sobre el diseño. Los cambios posteriores se cotizan aparte.' },
+  { q: '¿Qué pago después del primer año?', a: 'La renovación anual cuesta $79.990 + IVA e incluye dominio .CL, hosting, respaldos y cambios menores de texto e imágenes. Es opcional: te avisamos antes del vencimiento para que decidas.' },
   { q: '¿Cuántas secciones puede tener mi sitio?', a: 'El servicio incluye hasta 5 secciones.' },
   { q: '¿Funcionará correctamente en celulares?', a: 'Sí. El sitio será diseñado para visualizarse correctamente en celulares, tablets y computadores.' },
   { q: '¿Puedo conectar mi WhatsApp?', a: 'Sí. Incluye un botón directo a WhatsApp.' },
   { q: '¿Mi página aparecerá en Google?', a: 'El sitio será configurado e indexado para que Google pueda reconocerlo. El posicionamiento en resultados dependerá posteriormente de múltiples factores y del trabajo SEO realizado.' },
   { q: '¿Puedo utilizar mi propio dominio?', a: 'Sí. Si ya tienes dominio puedes indicarlo durante la contratación.' },
   { q: '¿Necesito saber programación?', a: 'No. Nuestro equipo realiza la implementación.' },
-  { q: '¿Puedo vender productos?', a: 'Sí. Puedes agregar el módulo de tienda online por $25.990 + IVA adicionales.' },
+  { q: '¿Puedo vender productos?', a: 'Sí. Puedes agregar el módulo de tienda online por $150.000 + IVA adicionales.' },
   { q: '¿Qué incluye la tienda online?', a: 'Incluye carro de compras, catálogo, carga inicial de hasta 25 productos e integración con Mercado Pago.' },
   { q: '¿Qué pasa si tengo más de 25 productos?', a: 'El adicional incluye la carga inicial de hasta 25 productos. Si necesitas cargar una cantidad mayor, podemos cotizar la carga adicional.' },
   { q: '¿Mercado Pago está incluido?', a: 'Sí. La integración y configuración inicial de Mercado Pago está incluida en el adicional de tienda online. El comercio debe disponer de su propia cuenta de Mercado Pago.' },
@@ -211,9 +213,9 @@ export default function SitioWebLanding() {
 
   useEffect(() => { pxPageView() }, [])
 
-  const WA_ONLINE   = `${WA_BASE}${encodeURIComponent('Hola, quiero crear mi sitio web. Vi la oferta de $74.990 + IVA.')}`
-  const WA_ASISTIDA = `${WA_BASE}${encodeURIComponent('Hola, tengo dudas sobre el sitio web de $74.990 + IVA.')}`
-  const WA_TIENDA   = `${WA_BASE}${encodeURIComponent('Hola, me interesa mi sitio web con tienda online (+$25.990 + IVA).')}`
+  const WA_ONLINE   = `${WA_BASE}${encodeURIComponent('Hola, quiero crear mi sitio web. Vi la oferta de $99.990 + IVA.')}`
+  const WA_ASISTIDA = `${WA_BASE}${encodeURIComponent('Hola, tengo dudas sobre el sitio web de $99.990 + IVA.')}`
+  const WA_TIENDA   = `${WA_BASE}${encodeURIComponent('Hola, me interesa mi sitio web con tienda online (+$150.000 + IVA).')}`
 
   const trackLead = (name, wa = false) => {
     px('Lead', { content_name: name }); ga('generate_lead', { item_name: name })
@@ -249,11 +251,11 @@ export default function SitioWebLanding() {
   return (
     <div className="swl" data-theme={theme} style={{ fontFamily: 'var(--font-heading)', background: FP.cream, color: FP.text, overflowX: 'hidden' }}>
       <Helmet>
-        <title>Tu Sitio Web Profesional por $74.990 + IVA | AgenciaSI</title>
-        <meta name="description" content="Página web profesional, diseñada para tu negocio: dominio .CL y hosting por 1 año, hasta 5 secciones, WhatsApp, Google Maps e indexación en Google. Contrata online por $74.990 + IVA." />
+        <title>Tu Sitio Web Profesional por $99.990 + IVA | AgenciaSI</title>
+        <meta name="description" content="Página web profesional, diseñada para tu negocio: dominio .CL y hosting por 1 año, hasta 5 secciones, WhatsApp, Google Maps e indexación en Google. Contrata online por $99.990 + IVA." />
         <link rel="canonical" href="https://agenciasi.cl/sitio-web" />
         <meta name="robots" content="index, follow" />
-        <meta property="og:title" content="Tu Sitio Web Profesional por $74.990 + IVA | AgenciaSI" />
+        <meta property="og:title" content="Tu Sitio Web Profesional por $99.990 + IVA | AgenciaSI" />
         <meta property="og:description" content="Dominio + hosting por 1 año, hasta 5 secciones, WhatsApp y Google Maps incluidos. Contrata tu página web online." />
         <meta property="og:url" content="https://agenciasi.cl/sitio-web" />
         <script type="application/ld+json">{JSON.stringify(serviceJsonLd)}</script>
@@ -284,7 +286,7 @@ export default function SitioWebLanding() {
             <ThemeToggle style={{ color: FP.grayTx }} />
             <a href={WA_ONLINE} target="_blank" rel="noopener noreferrer" onClick={() => trackLead('Nav CTA', true)}
               style={{ background: FP.blue, color: '#FFFFFF', fontWeight: 800, fontSize: 13, padding: '9px 18px', borderRadius: 30, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
-              $74.990 + IVA <ArrowRight size={13} />
+              $99.990 + IVA <ArrowRight size={13} />
             </a>
           </div>
         </div>
@@ -304,7 +306,7 @@ export default function SitioWebLanding() {
 
           <h1 className="swl-rise d2" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(2rem, 5.5vw, 3.4rem)', fontWeight: 700, color: FP.blueD, lineHeight: 1.12, marginBottom: 18 }}>
             Tu Sitio Web Profesional por{' '}
-            <span style={{ color: FP.text }}>$74.990 + IVA</span>
+            <span style={{ color: FP.text }}>$99.990 + IVA</span>
           </h1>
 
           <p className="swl-rise d3" style={{ fontSize: 'clamp(15px,2vw,18px)', color: FP.grayTx, lineHeight: 1.7, maxWidth: 560, margin: '0 auto 28px' }}>
@@ -314,7 +316,7 @@ export default function SitioWebLanding() {
           <div className="swl-rise d4" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 28 }}>
             <Link to="/sitio-web/formulario" onClick={() => trackLead('Hero CTA Online')} className="swl-cta-primary"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 10, background: FP.blue, color: '#FFFFFF', fontWeight: 800, fontSize: 17, padding: '18px 38px', borderRadius: 14, textDecoration: 'none', boxShadow: `0 12px 30px ${FP.blue}45` }}>
-              Crear mi sitio por $74.990 + IVA <ArrowRight size={18} />
+              Crear mi sitio por $99.990 + IVA <ArrowRight size={18} />
             </Link>
             <span style={{ fontSize: 12, color: FP.grayTx }}>Solo pagas el 50% de abono para comenzar.</span>
           </div>
@@ -353,10 +355,10 @@ export default function SitioWebLanding() {
 
           <div className="swl-card swl-price-card" style={{ background: FP.blue, borderRadius: 24, padding: '36px 32px', position: 'relative', border: '2px solid rgba(255,255,255,.35)' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'rgba(255,255,255,.65)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 10 }}>Sitio web profesional</div>
-            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 44, fontWeight: 800, color: '#FFFFFF', marginBottom: 20 }}>$74.990 <span style={{ fontSize: 18, color: 'rgba(255,255,255,.55)', fontWeight: 500 }}>+ IVA</span></div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 44, fontWeight: 800, color: '#FFFFFF', marginBottom: 20 }}>$99.990 <span style={{ fontSize: 18, color: 'rgba(255,255,255,.55)', fontWeight: 500 }}>+ IVA</span></div>
             <p style={{ fontSize: 13, color: 'rgba(255,255,255,.75)', margin: '-8px 0 20px', lineHeight: 1.7 }}>Precio final con IVA: <strong style={{ color: '#FFFFFF' }}>${fmt(Math.round(PRICE_SITE * 1.19))}</strong> · Abono hoy: <strong style={{ color: '#FFFFFF' }}>${fmt(Math.round(PRICE_SITE * 1.19 / 2))}</strong> · Saldo al entregar: <strong style={{ color: '#FFFFFF' }}>${fmt(Math.round(PRICE_SITE * 1.19 / 2))}</strong></p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
-              {['Solo pagas el 50% de abono para comenzar', 'Proceso simple y guiado', 'Puedes adjuntar logo y fotografías', 'No necesitas conocimientos técnicos', 'Revisas toda la información antes de contratar'].map(t => (
+              {['Solo pagas el 50% de abono para comenzar', 'Proceso simple y guiado', 'Puedes adjuntar logo y fotografías', 'No necesitas conocimientos técnicos', 'Hasta 3 rondas de correcciones', 'Renovación opcional desde el segundo año: $79.990 + IVA al año'].map(t => (
                 <div key={t} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, color: 'rgba(255,255,255,.88)' }}>
                   <Check size={15} color="#FFFFFF" style={{ flexShrink: 0, marginTop: 2 }} /> {t}
                 </div>
@@ -434,7 +436,7 @@ export default function SitioWebLanding() {
           <div style={{ textAlign: 'center' }}>
             <Link to="/sitio-web/formulario" onClick={() => trackLead('Como Funciona CTA')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: FP.blue, color: '#FFFFFF', fontWeight: 800, fontSize: 15, padding: '15px 30px', borderRadius: 12, textDecoration: 'none' }}>
-              Quiero comenzar por $74.990 + IVA <ArrowRight size={16} />
+              Quiero comenzar por $99.990 + IVA <ArrowRight size={16} />
             </Link>
           </div>
         </div>
@@ -452,7 +454,7 @@ export default function SitioWebLanding() {
               ¿También quieres vender por internet?
             </h2>
             <p style={{ fontSize: 15, color: 'rgba(255,255,255,.85)', lineHeight: 1.7, marginBottom: 22 }}>
-              Convierte tu página web en una tienda online por solo <strong style={{ color: '#FFFFFF' }}>$25.990 + IVA</strong> adicionales. Perfecto para negocios que quieren comenzar a vender productos directamente desde su página.
+              Convierte tu página web en una tienda online por <strong style={{ color: '#FFFFFF' }}>$150.000 + IVA</strong> adicionales. Perfecto para negocios que quieren comenzar a vender productos directamente desde su página.
             </p>
             <a href={WA_TIENDA} target="_blank" rel="noopener noreferrer" onClick={() => trackLead('Upsell Tienda CTA', true)}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#25D366', color: '#FFFFFF', fontWeight: 800, fontSize: 14, padding: '13px 24px', borderRadius: 12, textDecoration: 'none' }}>
@@ -464,7 +466,7 @@ export default function SitioWebLanding() {
               <Store size={20} color="#FFFFFF" />
               <span style={{ fontWeight: 800, fontSize: 15, color: '#FFFFFF' }}>Tienda Online</span>
             </div>
-            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 30, fontWeight: 800, color: '#FFFFFF', marginBottom: 16 }}>+$25.990 <span style={{ fontSize: 14, color: 'rgba(255,255,255,.65)', fontWeight: 500 }}>+ IVA</span></div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: 30, fontWeight: 800, color: '#FFFFFF', marginBottom: 16 }}>+$150.000 <span style={{ fontSize: 14, color: 'rgba(255,255,255,.65)', fontWeight: 500 }}>+ IVA</span></div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {['Carro de compras', 'Carga inicial de hasta 25 productos', 'Catálogo online', 'Mercado Pago integrado', 'Proceso de compra', 'Adaptado a celulares'].map(t => (
                 <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'rgba(255,255,255,.88)' }}>
@@ -514,10 +516,10 @@ export default function SitioWebLanding() {
             Tu negocio puede tener su propia página web
           </h2>
           <p style={{ fontSize: 15, color: 'rgba(255,255,255,.8)', marginBottom: 26 }}>
-            Comienza hoy completando nuestro formulario y obtén el precio especial de contratación online.
+            Comienza hoy completando nuestro formulario.
           </p>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: 44, fontWeight: 800, color: '#FFFFFF', marginBottom: 6 }}>$74.990 <span style={{ fontSize: 18, color: 'rgba(255,255,255,.55)', fontWeight: 500 }}>+ IVA</span></div>
-          <p style={{ fontSize: 12, color: 'rgba(255,255,255,.6)', marginBottom: 30 }}>Dominio + Hosting por 1 año incluidos</p>
+          <div style={{ fontFamily: 'var(--font-heading)', fontSize: 44, fontWeight: 800, color: '#FFFFFF', marginBottom: 6 }}>$99.990 <span style={{ fontSize: 18, color: 'rgba(255,255,255,.55)', fontWeight: 500 }}>+ IVA</span></div>
+          <p style={{ fontSize: 12, color: 'rgba(255,255,255,.6)', marginBottom: 30 }}>Dominio + Hosting por 1 año incluidos. Renovación opcional: $79.990 + IVA al año.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center', marginBottom: 18 }}>
             <Link to="/sitio-web/formulario" onClick={() => trackLead('CTA Final Online')}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#FFFFFF', color: FP.blue, fontWeight: 800, fontSize: 15, padding: '16px 30px', borderRadius: 12, textDecoration: 'none' }}>
@@ -528,7 +530,7 @@ export default function SitioWebLanding() {
               Tengo dudas, escribir por WhatsApp
             </a>
           </div>
-          <p style={{ fontSize: 12, color: 'rgba(255,255,255,.55)' }}>¿Quieres vender online? Agrega carro de compras + Mercado Pago por $25.990 + IVA.</p>
+          <p style={{ fontSize: 12, color: 'rgba(255,255,255,.55)' }}>¿Quieres vender online? Agrega carro de compras + Mercado Pago por $150.000 + IVA.</p>
         </div>
       </Section>
 
@@ -548,7 +550,7 @@ export default function SitioWebLanding() {
 
       {/* STICKY MOBILE BAR */}
       <div className="swl-sticky" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 90, background: '#17337A', borderTop: '1px solid rgba(255,255,255,.15)', padding: '10px 14px', alignItems: 'center', justifyContent: 'space-between', gap: 10, boxShadow: '0 -4px 20px rgba(0,0,0,.3)' }}>
-        <span style={{ fontSize: 14, fontWeight: 800, color: '#FFFFFF', flexShrink: 0 }}>$74.990 + IVA</span>
+        <span style={{ fontSize: 14, fontWeight: 800, color: '#FFFFFF', flexShrink: 0 }}>$99.990 + IVA</span>
         <Link to="/sitio-web/formulario" onClick={() => trackLead('Sticky Bar CTA')}
           style={{ flex: 1, textAlign: 'center', background: '#FFFFFF', color: FP.blue, fontWeight: 800, fontSize: 13, padding: '10px', borderRadius: 10, textDecoration: 'none' }}>
           Crear mi web

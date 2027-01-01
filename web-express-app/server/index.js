@@ -532,9 +532,9 @@ app.post('/api/mp/create-preference', async (req, res) => {
   }
 });
 
-// "Sitio Web Profesional" landing (precio único $74.990+IVA)
-const WEB_ORDER_BASE_PRICE     = 74990;
-const WEB_ORDER_STORE_PRICE    = 25990;
+// "Sitio Web Profesional" landing (precio único $99.990+IVA)
+const WEB_ORDER_BASE_PRICE     = 99990;
+const WEB_ORDER_STORE_PRICE    = 150000;
 const WEB_ORDER_SECTION_INCLUDED = 5;
 const WEB_ORDER_EXTRA_SECTION_PRICE = 9990;
 const IVA_RATE = 0.19;
@@ -777,22 +777,33 @@ app.post('/api/web-orders', async (req, res) => {
       currency_id: 'CLP',
     }];
 
-    const preference = await mpPreference.create({
-      body: {
-        items,
-        payer: { name: contactName, email },
-        external_reference: orderId,
-        back_urls: {
-          success: `${siteUrl}/sitio-web/confirmacion/`,
-          failure: `${siteUrl}/sitio-web/confirmacion/`,
-          pending: `${siteUrl}/sitio-web/confirmacion/`,
+    // El pedido ya está guardado: si Mercado Pago falla (o falta su clave), se
+    // responde sin init_point y el formulario deriva al cliente a WhatsApp.
+    let initPoint = null;
+    try {
+      if (!process.env.MP_ACCESS_TOKEN) throw new Error('falta MP_ACCESS_TOKEN');
+      const preference = await mpPreference.create({
+        body: {
+          items,
+          payer: { name: contactName, email },
+          external_reference: orderId,
+          back_urls: {
+            success: `${siteUrl}/sitio-web/confirmacion/`,
+            failure: `${siteUrl}/sitio-web/confirmacion/`,
+            pending: `${siteUrl}/sitio-web/confirmacion/`,
+          },
+          auto_return: 'approved',
+          notification_url: `${apiBaseUrl()}/api/webhooks/mercadopago`,
         },
-        auto_return: 'approved',
-        notification_url: `${apiBaseUrl()}/api/webhooks/mercadopago`,
-      },
-    });
+      });
+      initPoint = preference.init_point;
+    } catch (e) {
+      console.error('[web-orders-mp]', orderId, e.message);
+      mailer.send({ to: 'contacto@agenciasi.cl', subject: `Pago en línea falló: ${companyName}`, html: mailer.newOrder({ orderId, name: contactName, email, phone: personalWhatsapp, service: 'Sitio Web Profesional (coordinar pago)' }) })
+        .catch(err => console.error('[web-orders-mp-notify]', err.message));
+    }
 
-    res.json({ success: true, orderId, montoNeto, montoIva, montoTotal, montoAbono, montoSaldo, init_point: preference.init_point });
+    res.json({ success: true, orderId, montoNeto, montoIva, montoTotal, montoAbono, montoSaldo, init_point: initPoint });
   } catch (error) {
     console.error('[web-orders]', error.message);
     res.status(500).json({ success: false, message: 'Error al procesar tu pedido' });

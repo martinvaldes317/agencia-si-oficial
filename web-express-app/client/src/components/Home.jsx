@@ -3,7 +3,7 @@ import { useGoogleReCaptcha } from 'react-google-recaptcha-v3'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import {
-    Menu, X, BrainCircuit, Code2, Globe,
+    Menu, X, BrainCircuit, HeartPulse, Code2, Globe,
     TrendingUp, Sparkles, MapPin, MessageSquare, Mail,
     ArrowRight, ArrowUpRight, LogIn, CheckCircle2,
     BarChart3, Zap, Shield,
@@ -23,10 +23,10 @@ const NAV_LINKS = [
 ]
 
 const PROJECTS = [
+    { name: 'Consonancia', url: 'https://consonancia.cl', tag: 'Software para psicólogos', desc: 'Solución digital para psicólogos, pensada para el manejo de historiales clínicos.' },
     { name: 'Espacio CEA', url: 'https://espaciocea.com', tag: 'Plataforma web', logo: '/clientes/espacio-cea.svg', desc: 'Plataforma de un centro de intervención virtual especializado en Análisis Aplicado de la Conducta, con capacitaciones y acceso para usuarios.' },
     { name: 'MOVERSER', url: 'https://moverserstudio.com', tag: 'Plataforma de membresía', desc: 'Biblioteca de clases online de Pilates, movilidad, flexibilidad y danza, con membresía de acceso ilimitado.' },
     { name: 'NowPOS', url: 'https://nowpos.cl', tag: 'Sistema de caja (POS)', logo: '/clientes/now-pos.png', desc: 'Sistema POS para almacenes y minimarkets: lector de código de barras, control de inventario, cierre de caja y modo offline.' },
-    { name: 'Consonancia', url: 'https://consonancia.cl', tag: 'Software para psicólogos', desc: 'Solución digital para psicólogos, pensada para el manejo de historiales clínicos.' },
     { name: 'CFT Araucanía', url: 'https://cftaraucania.cl', tag: 'Sitio institucional', logo: '/clientes/cft-araucania.svg', desc: 'Sitio institucional de un centro de formación técnica: proyecto educativo, apoyo al estudiante y transparencia activa.' },
     { name: 'Publicidad Talca', url: 'https://publicidadtalca.cl', tag: 'Catálogo y sitio comercial', desc: 'Sitio de merchandising y publicidad para empresas de todo Chile, con catálogo de productos.' },
 ]
@@ -50,12 +50,14 @@ const SERVICES = [
     { icon: BarChart3, title: 'Software de gestión', desc: 'Sistemas internos y de caja a medida: inventario, historiales, reportes y control de tu operación, como NowPOS y Consonancia.', foot: 'Cotizar', to: '/servicios/sistemas-de-gestion' },
     { icon: Sparkles, title: 'Automatización de procesos', desc: 'Reduce tareas repetitivas y conecta tus herramientas: seguimiento de consultas, confirmaciones, pedidos y reportes.', foot: 'Cotizar', to: '/servicios/automatizacion-de-procesos' },
     { icon: Globe, title: 'Plataformas y e-commerce', desc: 'Vende, entrega contenido o atiende usuarios online, con login, catálogo o membresía, como Espacio CEA y MOVERSER.', foot: 'Cotizar', to: '/servicios/plataformas' },
+    { icon: HeartPulse, title: 'Salud y bienestar', desc: 'Fichas, agenda, recordatorios y contenido online para consultas y centros. Ya trabajamos con Consonancia y Espacio CEA.', foot: 'Cotizar', to: '/servicios/salud-y-bienestar' },
     { icon: TrendingUp, title: 'Meta & Google Ads', desc: 'Gestión de campañas pagas con foco en ROAS y rentabilidad, como complemento de tu sistema o sitio.', foot: 'Cotizar' },
 ]
 
 const AUDIENCE = [
-    'Negocios que necesitan un sistema de caja, inventario o gestión',
-    'Salud, educación y servicios profesionales con plataforma propia',
+    'Consultas y centros de salud y bienestar que quieren ordenar fichas, horas y contenido online',
+    'Negocios que necesitan un sistema de gestión, inventario o caja',
+    'Educación y servicios profesionales con plataforma propia',
     'Instituciones y organismos que compran a través de ChileCompra',
     'Emprendimientos con membresías, cursos o clases online',
     'Empresas con procesos manuales que quieren automatizar',
@@ -82,6 +84,7 @@ const FORM_INITIAL = { name: '', company: '', phone: '', email: '', message: '',
 const SERVICE_PARAM_TO_PROJECT_TYPE = {
     'sistemas-de-gestion': 'Un sistema de gestión a medida',
     'automatizacion-de-procesos': 'Automatización de procesos',
+    'salud-y-bienestar': 'Un sistema de gestión a medida',
     'plataformas': 'Una plataforma web o tienda online',
 }
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import {
   ArrowLeft, ArrowRight, Check, Upload, X, Loader2, Store,
@@ -186,7 +186,6 @@ export default function SitioWebWizard() {
   const [draftError, setDraftError] = useState('')
   const [copied, setCopied] = useState(false)
   const [loadingResume, setLoadingResume] = useState(false)
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   // Token del borrador que se autoguarda en cada paso — permite ver en el
   // panel admin lo que la gente va escribiendo aunque nunca haga clic en
@@ -405,11 +404,19 @@ export default function SitioWebWizard() {
         return
       }
 
+      // El pedido quedó guardado pero no se pudo abrir el pago en línea:
+      // se coordina por WhatsApp en vez de dejar al cliente en un error.
+      if (!json.init_point) {
+        trackEvent('checkout_pago_no_disponible', { label: 'sitio-web-online' })
+        const msg = `Hola, acabo de enviar el formulario de mi sitio web (N° ${json.orderId}) para ${data.companyName}. Quiero pagar el abono de $${fmt(json.montoAbono ?? montoAbono)} y necesito los datos para hacerlo.`
+        window.location.href = `${WA_BASE}${encodeURIComponent(msg)}`
+        return
+      }
+
       px('InitiateCheckout', { value: json.montoTotal, currency: 'CLP', content_name: 'Sitio Web Profesional' })
       trackEvent('checkout_iniciado', { label: 'sitio-web-online' })
 
-      if (json.init_point) window.location.href = json.init_point
-      else navigate(`/sitio-web/confirmacion?orderId=${json.orderId}`)
+      window.location.href = json.init_point
     } catch (e) {
       setSubmitError(e.message || 'Ocurrió un error. Intenta nuevamente.')
       setSubmitting(false)
@@ -742,7 +749,7 @@ export default function SitioWebWizard() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14, color: T.ink, marginBottom: 6 }}>
                   <Store size={16} color={T.violet} /> AGREGAR TIENDA ONLINE
                 </div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: T.violet, marginBottom: 6 }}>+$25.990 + IVA</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: T.violet, marginBottom: 6 }}>+${fmt(PRICE_STORE)} + IVA</div>
                 <div style={{ fontSize: 12, color: T.gray }}>Recibe pedidos y pagos directamente desde tu página web.</div>
               </div>
             </div>
@@ -798,7 +805,7 @@ export default function SitioWebWizard() {
                 <span style={{ fontWeight: 800, fontSize: 16, color: T.cyan }}>${fmt(PRICE_SITE)} + IVA</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {['Diseño personalizado', 'Hasta 5 secciones', 'Dominio .CL por 1 año', 'Hosting por 1 año', '3 correos corporativos', 'WhatsApp', 'Formulario', 'Google Maps', 'Indexación en Google'].map(t => (
+                {['Diseño personalizado', 'Hasta 5 secciones', 'Hasta 3 rondas de correcciones', 'Dominio .CL por 1 año', 'Hosting por 1 año', '3 correos corporativos', 'WhatsApp', 'Formulario', 'Google Maps', 'Indexación en Google'].map(t => (
                   <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'rgba(255,255,255,.8)' }}>
                     <Check size={12} color={T.cyan} /> {t}
                   </div>
@@ -867,7 +874,10 @@ export default function SitioWebWizard() {
                 <div style={{ background: T.panel, border: `1px solid ${T.border}`, borderRadius: 12, padding: '14px 16px', fontSize: 12, color: T.gray, lineHeight: 1.8, marginBottom: 12 }}>
                   · Dominio .CL incluido durante el primer año.<br />
                   · Hosting incluido durante el primer año.<br />
+                  · Renovación opcional desde el segundo año: $79.990 + IVA al año.<br />
                   · Hasta 5 secciones.<br />
+                  · Hasta 3 rondas de correcciones sobre el diseño.<br />
+                  · Abono reembolsable hasta que te entreguemos la primera propuesta de diseño.<br />
                   · Carga inicial de hasta 25 productos solo si se contrata el adicional de tienda.<br />
                   · Mercado Pago requiere una cuenta propia del comercio.<br />
                   · Servicios o funcionalidades adicionales pueden cotizarse por separado.

@@ -24,6 +24,10 @@ const SERVICES = {
     title: 'Plataformas y E-commerce a Medida Chile | AgenciaSI',
     description: 'Desarrollamos plataformas web y tiendas online a medida: login de usuarios, cursos, catálogo, carrito y Mercado Pago integrado. Código propio.',
   },
+  'salud-y-bienestar': {
+    title: 'Sistemas para Centros de Salud y Bienestar Chile | AgenciaSI',
+    description: 'Sistemas a medida para psicólogos, terapeutas y centros de salud y bienestar en Chile: fichas, agenda, recordatorios, contenido online y reportes.',
+  },
   'automatizacion-de-procesos': {
     title: 'Automatización de Procesos para Empresas Chile | AgenciaSI',
     description: 'Automatizamos procesos repetitivos y conectamos tus herramientas: seguimiento de consultas, confirmaciones, actualización de pedidos y reportes. IA cuando aporta valor.',
